@@ -14,7 +14,7 @@ test('RSI returns 0 when there are losses but no gains',()=>{
  assert.equal(rsi(Array.from({length:20},(_,i)=>120-i)),0);
 });
 test('flat candles produce WAIT rather than a directional signal',()=>{
- const candles=Array.from({length:80},(_,i)=>({time:i,open:100,high:101,low:99,close:100,volume:10}));
+ const candles=Array.from({length:220},(_,i)=>({time:i,open:100,high:101,low:99,close:100,volume:10}));
  const result=analyze({symbol:'TESTUSDT',provider:'test',interval:'1h',candles});
  assert.equal(result.side,'WAIT');
  assert.equal(result.rsi,50);
