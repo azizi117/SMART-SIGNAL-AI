@@ -1,32 +1,17 @@
 const {market}=require('./market');
 const {analyze}=require('../../engine/analyzer');
 
-const FRAMES=[{interval:'15m',weight:0.2},{interval:'1h',weight:0.5},{interval:'4h',weight:0.3}];
-function direction(a){return a.side==='BUY'?1:a.side==='SELL'?-1:0;}
-
 async function analyzeMulti(symbol,marketType='spot'){
- const frames=await Promise.all(FRAMES.map(async f=>{
-  const data=await market(symbol,f.interval,160,marketType);
-  return {...analyze(data),weight:f.weight};
- }));
- const weighted=frames.reduce((sum,f)=>sum+direction(f)*f.weight,0);
- const side=weighted>=0.35?'BUY':weighted<=-0.35?'SELL':'WAIT';
- const consensus=Math.round(Math.abs(weighted)*100);
- const base=frames.find(f=>f.interval==='1h');
- const sideValue=side==='BUY'?1:side==='SELL'?-1:0;
- const aligned=frames.filter(f=>direction(f)===sideValue&&side!=='WAIT').length;
- const reasons=[
-  'هم‌جهتی تایم‌فریم‌ها: '+aligned+' از 3',
-  ...frames.map(f=>f.interval+' · '+f.side+' · امتیاز '+f.score)
- ];
+ const data=await market(symbol,'10m',160,marketType);
+ const base=analyze(data);
+ const side=base.side;
+ const confidence=side==='SELL'?100-base.score:base.score;
  return {
-  symbol,marketType,side,consensus,score:Math.round((base.score*0.55)+(consensus*0.45)),
-  entry:base.price,stopLoss:side==='BUY'?base.price-Math.max(base.atr||0,base.price*.008,Math.abs(base.price-(base.ema21||base.price))*.8):side==='SELL'?base.price+Math.max(base.atr||0,base.price*.008,Math.abs(base.price-(base.ema21||base.price))*.8):null,
-  takeProfits:side==='WAIT'?[]:[1,2,3,4,5].map(n=>side==='BUY'?base.price+Math.max(base.atr||0,base.price*.008,Math.abs(base.price-(base.ema21||base.price))*.8)*n:base.price-Math.max(base.atr||0,base.price*.008,Math.abs(base.price-(base.ema21||base.price))*.8)*n),
-  riskReward:side==='WAIT'?null:[1,2,3,4,5],price:base.price,frames:frames.map(f=>({
-   interval:f.interval,side:f.side,score:f.score,rsi:f.rsi,weight:f.weight
-  })),reasons,createdAt:new Date().toISOString(),mode:'MULTI_TIMEFRAME_RULE_BASED_PAPER_ONLY',
-  notice:'هم‌گرایی چندتایم‌فریمی قانون‌محور است؛ AI آموزش‌دیده یا تضمین سود نیست.'
+  ...base,symbol,marketType,side,consensus:Math.round(confidence),confidence,
+  interval:'10m',frames:[{interval:'10m',side:base.side,score:base.score,weight:1}],
+  reasons:['تحلیل فقط بر اساس کندل‌های ۱۰ دقیقه‌ای'],
+  createdAt:new Date().toISOString(),mode:'SINGLE_TIMEFRAME_RULE_BASED_PAPER_ONLY',
+  notice:'تحلیل قانون‌محور و آزمایشی است؛ AI آموزش‌دیده یا تضمین سود نیست.'
  };
 }
 
