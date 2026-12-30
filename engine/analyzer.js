@@ -41,7 +41,7 @@ function analyze(market){
  const brokeUp=bars.slice(-4,-1).some(x=>x.close>priorResistance),brokeDown=bars.slice(-4,-1).some(x=>x.close<priorSupport);
  const retestUp=brokeUp&&last.low<=priorResistance*1.003&&last.close>priorResistance&&last.close>last.open;
  const retestDown=brokeDown&&last.high>=priorSupport*.997&&last.close<priorSupport&&last.close<last.open;
- const volumeOk=!volumeAvailable||last.volume>=volAvg*1.25;
+ const volumeOk=volumeAvailable&&last.volume>=volAvg*1.25;
  add('BREAKOUT_RETEST','Breakout + retest + volume',retestUp&&volumeOk,retestDown&&volumeOk,'شکست، پولبک و تأیید حجم؛ نبود حجم معتبر باعث خنثی‌شدن تأیید است',1.2);
  // 3) Liquidity sweep / SMC: equal liquidity, sweep, CHoCH/BOS and simple OB/FVG confluence.
  const eqHigh=recent.filter(x=>Math.abs(x.high-priorHigh)/priorHigh<.0015).length>=2;
