@@ -330,8 +330,8 @@ async function telegramCall(method,payload){
 }
 function controlText(){
  return '⚙️ <b>مدیریت ارسال سیگنال‌ها</b>\n\n'+
-  '💱 فارکس: '+(marketEnabled.forex?'🟢 روشن':'🔴 خاموش')+'\n'+
-  '🚀 فیوچرز توبیت: '+(marketEnabled.futures?'🟢 روشن':'🔴 خاموش')+'\n'+
+  '💱 فارکس ۱۰ دقیقه‌ای: '+(marketEnabled.forex?'🟢 روشن':'🔴 خاموش')+'\n'+
+  '🚀 فیوچرز توبیت ۱۰ دقیقه‌ای: '+(marketEnabled.futures?'🟢 روشن':'🔴 خاموش')+'\n'+
   '🟣 فارکس ۱ دقیقه‌ای (دکمه پاکت آپشن): '+(marketEnabled.pocketoption?'🟢 روشن':'🔴 خاموش')+'\n\n'+
   'با دکمه‌های زیر هر بازار را جداگانه کنترل کن.';
 }
