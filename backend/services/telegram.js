@@ -33,6 +33,71 @@ function formatSignal(s){
  ];
  return lines.join('\n');
 }
+function chartConfig(signal){
+ const values=[Number(signal.entry),Number(signal.stopLoss),...(Array.isArray(signal.takeProfits)?signal.takeProfits.slice(0,3).map(Number):[])];
+ const labels=['ENTRY','STOP LOSS',...(Array.isArray(signal.takeProfits)?signal.takeProfits.slice(0,3).map((_,i)=>'TARGET '+(i+1)):[])];
+ if(values.some(v=>!Number.isFinite(v)||v<=0))throw new Error('Invalid signal price levels for chart.');
+ const buy=signal.side==='BUY';
+ return {
+  type:'bar',
+  data:{labels,datasets:[{
+   label:'Price level',
+   data:values,
+   backgroundColor:labels.map((label)=>label==='ENTRY'?'#38bdf8':label==='STOP LOSS'?'#fb7185':'#34d399'),
+   borderRadius:8,
+   borderSkipped:false,
+   barThickness:24
+  }]},
+  options:{
+   indexAxis:'y',responsive:false,
+   plugins:{
+    legend:{display:false},
+    title:{display:true,text:(buy?'BUY':'SELL')+' SIGNAL  •  '+String(signal.symbol||''),color:'#f8fafc',font:{size:20,weight:'bold'},padding:{top:18,bottom:16}},
+    subtitle:{display:true,text:(signal.marketType==='futures'?'USDT-M FUTURES':'SPOT')+'  |  '+String(signal.interval||'1h')+'  |  SCORE '+Number(signal.score||0)+'/100',color:'#cbd5e1',font:{size:12},padding:{bottom:12}},
+    datalabels:{display:true,anchor:'end',align:'right',color:'#f8fafc',font:{weight:'bold',size:12},formatter:(v)=>Number(v).toLocaleString('en-US',{maximumFractionDigits:8})}
+   },
+   scales:{
+    x:{display:false,grid:{display:false},beginAtZero:false},
+    y:{ticks:{color:'#e2e8f0',font:{size:12,weight:'bold'}},grid:{display:false}}
+   }
+  }
+ };
+}
+async function createSignalImage(signal){
+ const chart=encodeURIComponent(JSON.stringify(chartConfig(signal)));
+ const url='https://quickchart.io/chart?width=900&height=520&format=png&version=4&backgroundColor=%23101827&c='+chart;
+ const response=await fetch(url,{signal:AbortSignal.timeout(15000)});
+ if(!response.ok)throw new Error('Signal chart image generation failed.');
+ const bytes=await response.arrayBuffer();
+ if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('Signal chart image size is invalid.');
+ return new Blob([bytes],{type:'image/png'});
+}
+async function sendPhoto(photo,caption){
+ const c=config();
+ if(!c.token||!c.chatId)throw new Error('Telegram bot token یا channel ID تنظیم نشده است.');
+ const form=new FormData();
+ form.append('chat_id',c.chatId);
+ form.append('photo',photo,'smart-signal.png');
+ form.append('caption',caption.slice(0,1024));
+ form.append('parse_mode','HTML');
+ const response=await fetch('https://api.telegram.org/bot'+c.token+'/sendPhoto',{
+  method:'POST',body:form,signal:AbortSignal.timeout(20000)
+ });
+ const data=await response.json().catch(()=>null);
+ if(!response.ok||!data?.ok)throw new Error('ارسال تصویر تلگرام ناموفق بود؛ دسترسی ربات به کانال را بررسی کنید.');
+ return {ok:true,messageId:data.result?.message_id||null,photoSent:true};
+}
+async function sendSignal(signal){
+ const caption=formatSignal(signal);
+ try{
+  const photo=await createSignalImage(signal);
+  return await sendPhoto(photo,caption);
+ }catch(error){
+  console.warn('Telegram photo delivery failed; sending text fallback:',String(error.message||error).slice(0,160));
+  const result=await sendText(caption);
+  return {...result,photoSent:false};
+ }
+}
 async function sendText(text,{force=false}={}){
  const c=config();
  if(!c.token||!c.chatId)throw new Error('Telegram bot token یا channel ID تنظیم نشده است.');
@@ -55,7 +120,7 @@ function publishSignal(signal){
  if(now-windowStarted>=WINDOW_MS){windowStarted=now;sentInWindow=0;}
  if(sentInWindow>=MAX_PER_WINDOW)return Promise.resolve({sent:false,reason:'rate-limit'});
  sent.set(key,now);sentInWindow++;
- const task=queue.then(()=>sendText(formatSignal(signal)));
+ const task=queue.then(()=>sendSignal(signal));
  queue=task.catch(()=>{});
  return task.then(result=>({sent:true,...result})).catch(error=>{
   sent.delete(key);sentInWindow=Math.max(0,sentInWindow-1);throw error;
