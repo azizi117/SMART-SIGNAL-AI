@@ -213,6 +213,7 @@ function trackSignal(signal,messageId){
 async function checkTrackedSignals(){
  if(!pending.size)return {checked:0,closed:0};
  let checked=0,closed=0;
+ const outcomes=[];
  for(const [id,s] of [...pending]){
   try{
    const data=await signalMarket(s,80);
@@ -229,24 +230,41 @@ async function checkTrackedSignals(){
    }
    if(outcome){
     const pnlPct=(exitPrice-Number(s.entry))/Number(s.entry)*100*(s.side==='BUY'?1:-1);
-    const text='📊 <b>نتیجه سیگنال SMART SIGNAL AI</b>\n\n'+
-     '💎 <b>'+escapeHtml(s.symbol)+'</b> · '+(s.side==='BUY'?'🟢 BUY':'🔴 SELL')+'\n'+
-     (outcome==='WIN'?'🏆 <b>هدف اول لمس شد</b>':'🛑 <b>حد ضرر لمس شد</b>')+'\n'+
-     '🎯 ورود: <code>'+price(s.entry)+'</code>\n'+
-     '📍 خروج: <code>'+price(exitPrice)+'</code>\n'+
-     '📈 نتیجه قیمت: <b>'+faNumber(pnlPct)+'٪</b>\n'+
-     '🕰️ زمان بررسی: <code>'+iranTime()+'</code>\n'+
-     '⚠️ محاسبه بر اساس لمس قیمت در کندل؛ کارمزد و لغزش لحاظ نشده است.';
-    await sendReply(s.messageId,text);
-    pending.delete(id);closed++;
+    outcomes.push({id,s,outcome,exitPrice,exitTime,pnlPct});
    }else{
     pending.set(id,{...s,lastCandleTime:fresh.at(-1).time});
    }
   }catch(error){console.warn('Signal outcome check failed:',s.symbol,String(error.message||error).slice(0,120));}
  }
- return {checked,closed};
+ if(outcomes.length){
+  const lines=[
+   '📊 <b>گزارش یک‌جای نتایج SMART SIGNAL AI</b>',
+   '🧾 تعداد بررسی‌شده: <b>'+faNumber(outcomes.length)+'</b>',
+   ''
+  ];
+  for(const item of outcomes){
+   const {id,s,outcome,exitPrice,exitTime,pnlPct}=item;
+   lines.push(
+    (outcome==='WIN'?'🏆 <b>سود | WIN</b>':'🛑 <b>ضرر | LOSS</b>'),
+    '💎 <b>'+escapeHtml(s.symbol)+'</b> · '+(s.side==='BUY'?'🟢 BUY':'🔴 SELL'),
+    '🎯 ورود: <code>'+price(s.entry)+'</code>  |  خروج: <code>'+price(exitPrice)+'</code>',
+    '📈 تغییر قیمت: <b>'+faNumber(pnlPct)+'٪</b>',
+    '🕰️ زمان نتیجه: <code>'+iranTime(exitTime)+'</code>',
+    ''
+   );
+   pending.delete(id);
+   closed++;
+  }
+  lines.push('⚠️ نتیجه بر اساس لمس قیمت در کندل ۱۰ دقیقه‌ای است؛ کارمزد و لغزش لحاظ نشده است.');
+  try{await sendText(lines.join('\n'));}
+  catch(error){
+   for(const item of outcomes)pending.set(item.id,item.s);
+   closed=0;
+   console.warn('Batched Telegram results delivery failed:',String(error.message||error).slice(0,140));
+  }
+ }
+ return {checked,closed,batchSize:outcomes.length};
 }
-
 async function telegramCall(method,payload){
  const c=config();
  if(!c.token)throw new Error('Telegram token is missing');
