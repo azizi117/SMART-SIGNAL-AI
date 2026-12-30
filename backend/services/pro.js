@@ -3,8 +3,8 @@ const {analyze}=require('../../engine/analyzer');
 
 async function analyzeMulti(symbol,marketType='spot'){
  const [data,higherData]=await Promise.all([
-  market(symbol,'10m',160,marketType),
-  market(symbol,'1h',120,marketType)
+  market(symbol,'10m',250,marketType),
+  market(symbol,'1h',250,marketType)
  ]);
  const base=analyze(data);
  const higher=analyze(higherData);
@@ -16,14 +16,14 @@ async function analyzeMulti(symbol,marketType='spot'){
   interval:'10m',frames:[{interval:'10m',side:base.side,score:base.score,weight:1},{interval:'1h',side:higher.side,score:higher.score,weight:1}],
   confirmationGroups:Math.min(base.confirmationGroups||0,higher.confirmationGroups||0),
   reasons:aligned?base.reasons.concat('تأیید هم‌جهت تایم‌فریم یک‌ساعته'):['عدم تأیید هم‌جهت در تایم‌فریم ۱۰ دقیقه و یک‌ساعته'],
-  createdAt:new Date().toISOString(),mode:'DUAL_TIMEFRAME_FOUR_STRATEGY_PAPER_ONLY',
+  createdAt:new Date().toISOString(),mode:'DUAL_TIMEFRAME_SIX_STRATEGY_PAPER_ONLY',
   notice:'سیگنال با حداقل سه تأیید از چهار خانواده استراتژی و هم‌جهتی تایم‌فریم‌های ۱۰ دقیقه و یک ساعت صادر می‌شود؛ سود تضمین نیست.'
  };
 }
 
 function simulateBacktest(candles,market){
  const trades=[];let equityR=0,peak=0,maxDrawdownR=0;
- let i=80;
+ let i=200;
  while(i<candles.length-2&&trades.length<300){
   const prefix=candles.slice(0,i+1);
   const signal=analyze({...market,candles:prefix,last:prefix.at(-1).close});
