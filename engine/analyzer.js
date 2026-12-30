@@ -37,7 +37,7 @@ function analyze(market){
  const paSell=(bearEngulf||bearPin||bearBos)&&last.close<prev.close;
  add('PRICE_ACTION','Engulfing / Pin Bar / BOS',paBuy,paSell,'تأیید کندلی و شکست ساختار قیمت',1.2);
  // 2) Breakout and retest. A real volume confirmation is mandatory when volume exists.
- const priorResistance=Math.max(...bars.slice(-31,-2).map(x=>x.high)),priorSupport=Math.min(...bars.slice(-31,-2).map(x=>x.low));
+ const priorResistance=Math.max(...bars.slice(-31,-4).map(x=>x.high)),priorSupport=Math.min(...bars.slice(-31,-4).map(x=>x.low));
  const brokeUp=bars.slice(-4,-1).some(x=>x.close>priorResistance),brokeDown=bars.slice(-4,-1).some(x=>x.close<priorSupport);
  const retestUp=brokeUp&&last.low<=priorResistance*1.003&&last.close>priorResistance&&last.close>last.open;
  const retestDown=brokeDown&&last.high>=priorSupport*.997&&last.close<priorSupport&&last.close<last.open;
@@ -63,7 +63,7 @@ function analyze(market){
  add('EMA','EMA20/50/200 trend and cross',emaBuy||emaTrendBuy,emaSell||emaTrendSell,'روند و تقاطع EMA20/50 با فیلتر EMA200',1.25);
  // 5) RSI divergence using confirmed swing lows/highs, plus non-extreme RSI regime.
  const rsiSeries=[];
- for(let i=Math.max(20,n-50);i<n;i++)rsiSeries.push({index:i,value:rsi(c.slice(0,i+1))});
+ for(let i=14;i<n;i++)rsiSeries.push({index:i,value:rsi(c.slice(0,i+1))});
  const rsiAt=i=>rsiSeries.find(x=>x.index===i)?.value;
  const lowPairs=swingLows.slice(-2),highPairs=swingHighs.slice(-2);
  const bullishDiv=lowPairs.length===2&&lowPairs[1].price<lowPairs[0].price&&rsiAt(lowPairs[1].index+Math.max(0,n-80))>rsiAt(lowPairs[0].index+Math.max(0,n-80));
