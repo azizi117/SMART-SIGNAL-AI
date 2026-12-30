@@ -5,6 +5,12 @@ const sent=new Map();
 const pending=new Map();
 let queue=Promise.resolve();
 let runtimeEnabled=null;
+const marketEnabled={forex:true,toobit:true};
+let controlOffset=0,controlPolling=false;
+const controlKeyboard={inline_keyboard:[
+ [{text:'🟢 سیگنال فارکس روشن',callback_data:'market:forex:on'},{text:'🔴 سیگنال فارکس خاموش',callback_data:'market:forex:off'}],
+ [{text:'🟢 سیگنال توبیت روشن',callback_data:'market:toobit:on'},{text:'🔴 سیگنال توبیت خاموش',callback_data:'market:toobit:off'}]
+]};
 let windowStarted=Date.now(),sentInWindow=0;
 const WINDOW_MS=30*60*1000,MAX_PER_WINDOW=10,DEDUP_MS=6*60*60*1000;
 
@@ -13,6 +19,12 @@ function config(){
   enabled:runtimeEnabled===null?process.env.TELEGRAM_ENABLED==='true':runtimeEnabled,
   minScore:Math.max(50,Math.min(100,Number(process.env.TELEGRAM_MIN_SCORE)||75))};
 }
+function setMarketEnabled(name,value){
+ if(!Object.prototype.hasOwnProperty.call(marketEnabled,name)||typeof value!=='boolean')throw new Error('تنظیم بازار نامعتبر است.');
+ marketEnabled[name]=value;
+ return status();
+}
+function marketIsEnabled(name){return marketEnabled[name]===true;}
 function setEnabled(value){
  if(typeof value!=='boolean')throw new Error('وضعیت روشن/خاموش نامعتبر است.');
  runtimeEnabled=value;
@@ -21,6 +33,7 @@ function setEnabled(value){
 function status(){
  const c=config();
  return {configured:!!(c.token&&c.chatId),enabled:c.enabled&&!!(c.token&&c.chatId),
+  forexEnabled:marketEnabled.forex,toobitEnabled:marketEnabled.toobit,
   minScore:c.minScore,channelConfigured:!!c.chatId,botConfigured:!!c.token};
 }
 function escapeHtml(value){
@@ -166,7 +179,7 @@ async function sendText(text,{force=false}={}){
 function publishSignal(signal){
  const c=config();
  const confidence=signal?.side==='SELL'?100-Number(signal.score):Number(signal?.score);
- if(!c.enabled||!c.token||!c.chatId||!signal||!['BUY','SELL'].includes(signal.side)||!Number.isFinite(confidence)||confidence<c.minScore)return Promise.resolve({sent:false,reason:'filtered'});
+ if(!c.enabled||!c.token||!c.chatId||!marketIsEnabled(signal?.marketType==='forex'||signal?.assetClass==='FOREX'?'forex':'toobit')||!signal||!['BUY','SELL'].includes(signal.side)||!Number.isFinite(confidence)||confidence<c.minScore)return Promise.resolve({sent:false,reason:'filtered'});
  const key=signal.symbol+'|'+signal.marketType+'|'+signal.side;
  const now=Date.now();
  for(const [k,t] of sent)if(now-t>DEDUP_MS)sent.delete(k);
@@ -233,7 +246,76 @@ async function checkTrackedSignals(){
  }
  return {checked,closed};
 }
+
+async function telegramCall(method,payload){
+ const c=config();
+ if(!c.token)throw new Error('Telegram token is missing');
+ const response=await fetch('https://api.telegram.org/bot'+c.token+'/'+method,{
+  method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload),
+  signal:AbortSignal.timeout(method==='getUpdates'?30000:12000)
+ });
+ const data=await response.json().catch(()=>null);
+ if(!response.ok||!data?.ok)throw new Error('Telegram control API request failed');
+ return data.result;
+}
+function controlText(){
+ return '⚙️ <b>مدیریت ارسال سیگنال‌ها</b>\\n\\n'+
+  '💱 فارکس: '+(marketEnabled.forex?'🟢 روشن':'🔴 خاموش')+'\\n'+
+  '🚀 توبیت: '+(marketEnabled.toobit?'🟢 روشن':'🔴 خاموش')+'\\n\\n'+
+  'با دکمه‌های زیر هر بازار را جداگانه کنترل کن.';
+}
+async function sendControlMenu(chatId){
+ await telegramCall('sendMessage',{chat_id:chatId,text:controlText(),parse_mode:'HTML',reply_markup:controlKeyboard});
+}
+async function handleControlUpdate(update){
+ const message=update.message;
+ const callback=update.callback_query;
+ const user=message?.from||callback?.from;
+ const chat=message?.chat||callback?.message?.chat;
+ if(!user||!chat||chat.type!=='private')return;
+ const owner=String(process.env.TELEGRAM_ADMIN_ID||'');
+ if(message?.text&&/^\\/(id|start|menu)(?:\\s|$)/.test(message.text)){
+  if(message.text.startsWith('/id')){
+   await telegramCall('sendMessage',{chat_id:chat.id,text:'شناسه عددی تلگرام شما: '+user.id+'\\nاین عدد را فقط در تنظیمات خصوصی سرور به‌عنوان TELEGRAM_ADMIN_ID ثبت کن.'});
+   return;
+  }
+  if(!owner||String(user.id)!==owner){
+   await telegramCall('sendMessage',{chat_id:chat.id,text:owner?'⛔ دسترسی مدیریت برای این حساب فعال نیست.':'برای فعال‌سازی کنترل خصوصی، دستور /id را بفرست و شناسه را در متغیر TELEGRAM_ADMIN_ID سرور ثبت کن.'});
+   return;
+  }
+  await sendControlMenu(chat.id);
+  return;
+ }
+ if(callback){
+  if(!owner||String(user.id)!==owner||String(chat.id)!==String(user.id)){
+   await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'دسترسی غیرمجاز',show_alert:true});
+   return;
+  }
+  const match=/^market:(forex|toobit):(on|off)$/.exec(callback.data||'');
+  if(!match){await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'دکمه نامعتبر'});return;}
+  setMarketEnabled(match[1],match[2]==='on');
+  await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'وضعیت ذخیره شد'});
+  await telegramCall('sendMessage',{chat_id:chat.id,text:controlText(),parse_mode:'HTML',reply_markup:controlKeyboard});
+ }
+}
+async function startControlBot(){
+ if(controlPolling||!process.env.TELEGRAM_BOT_TOKEN)return;
+ controlPolling=true;
+ while(controlPolling){
+  try{
+   const updates=await telegramCall('getUpdates',{offset:controlOffset,timeout:25,allowed_updates:['message','callback_query']});
+   for(const update of updates||[]){
+    controlOffset=Math.max(controlOffset,update.update_id+1);
+    try{await handleControlUpdate(update);}catch(error){console.warn('Telegram private control update failed:',String(error.message||error).slice(0,120));}
+   }
+  }catch(error){
+   console.warn('Telegram private control polling failed:',String(error.message||error).slice(0,140));
+   await new Promise(resolve=>setTimeout(resolve,5000));
+  }
+ }
+}
+
 async function sendTest(){
  return sendText('✅ <b>SMART SIGNAL AI</b>\nاتصال ربات به کانال با موفقیت آزمایش شد.\nاین پیام فقط تست اتصال است؛ هیچ سفارش واقعی ارسال نمی‌شود.');
 }
-module.exports={status,setEnabled,publishSignal,trackSignal,checkTrackedSignals,sendTest};
+module.exports={status,setEnabled,setMarketEnabled,marketIsEnabled,startControlBot,publishSignal,trackSignal,checkTrackedSignals,sendTest};
