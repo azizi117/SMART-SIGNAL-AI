@@ -91,7 +91,7 @@ app.get('/api/telegram/status',(req,res)=>res.json(telegram.status()));
 app.post('/api/telegram/toggle',(req,res)=>{try{res.json(telegram.setEnabled(req.body?.enabled));}catch(e){res.status(400).json({error:e.message||'تغییر وضعیت تلگرام ناموفق بود.'});}});
 app.post('/api/telegram/test',async(req,res)=>{try{const result=await telegram.sendTest();res.json(result);}catch(e){res.status(502).json({error:e.message||'ارسال پیام آزمایشی تلگرام ناموفق بود.'});}});
 app.get('/api/health',(req,res)=>res.json({ok:true,service:'SMART SIGNAL AI',mode:'PAPER_ONLY',storage:'supabase-postgres',uptimeSeconds:Math.floor(process.uptime()),time:new Date().toISOString()}));
-app.get('/api/market/:symbol',async(req,res)=>{try{res.json(await market(req.params.symbol.toUpperCase(),req.query.interval||'1h',200,req.query.marketType||'spot'));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'دریافت داده بازار ناموفق بود'});}});
+app.get('/api/market/:symbol',async(req,res)=>{try{res.json(await market(req.params.symbol.toUpperCase(),req.query.interval||'10m',200,req.query.marketType||'spot'));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'دریافت داده بازار ناموفق بود'});}});
 app.get('/api/analyze/:symbol',async(req,res)=>{try{const data=await market(req.params.symbol.toUpperCase(),req.query.interval||'1h',200,req.query.marketType||'spot');res.json(analyze(data));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|حداقل ۳۰ کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'تحلیل انجام نشد؛ منبع داده بازار را بررسی کنید.'});}});
 app.get('/api/pro/analyze/:symbol',async(req,res)=>{try{
  const symbol=req.params.symbol.toUpperCase(),type=req.query.marketType||'spot';
@@ -101,7 +101,7 @@ app.get('/api/pro/analyze/:symbol',async(req,res)=>{try{
 app.get('/api/pro/backtest/:symbol',async(req,res)=>{try{
  const symbol=req.params.symbol.toUpperCase(),type=req.query.marketType||'spot',interval=req.query.interval||'1h';
  if(!/^[A-Z0-9-]{5,40}$/.test(symbol))return res.status(400).json({error:'نماد نامعتبر است.'});
- if(!['5m','15m','1h','4h','1d'].includes(interval))return res.status(400).json({error:'تایم‌فریم نامعتبر است.'});
+ if(!['5m','10m','15m','1h','4h','1d'].includes(interval))return res.status(400).json({error:'تایم‌فریم نامعتبر است.'});
  res.json(await backtest(symbol,interval,type));
 }catch(e){res.status(502).json({error:'بک‌تست انجام نشد؛ داده تاریخی توبیت را بررسی کنید.'});}});
 app.post('/api/risk/calc',(req,res)=>{
@@ -138,8 +138,8 @@ app.use((err,req,res,next)=>{
  res.status(status).json({error:status===400?'درخواست نامعتبر است':'خطای داخلی سرویس'});
 });
 const port=Number(process.env.PORT)||3000;
-// Automatic market scan: one instance, five-minute cadence, scanner prevents overlapping jobs.
-const AUTO_SCAN_INTERVAL_MS=5*60*1000;
+// Automatic market scan: one instance, ten-minute cadence, scanner prevents overlapping jobs.
+const AUTO_SCAN_INTERVAL_MS=10*60*1000;
 let autoScanStarting=false;
 async function runAutomaticScan(){
  if(autoScanStarting)return;
@@ -157,4 +157,4 @@ const autoScanWarmup=setTimeout(runAutomaticScan,20000);
 autoScanWarmup.unref?.();
 const autoScanTimer=setInterval(runAutomaticScan,AUTO_SCAN_INTERVAL_MS);
 autoScanTimer.unref?.();
-app.listen(port,()=>console.log('SMART SIGNAL AI listening on '+port+'; automatic scan every 5 minutes'));
+app.listen(port,()=>console.log('SMART SIGNAL AI listening on '+port+'; automatic scan every 10 minutes'));
