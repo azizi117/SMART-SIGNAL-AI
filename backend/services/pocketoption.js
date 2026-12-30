@@ -165,8 +165,24 @@ async function checkResults(){
   }catch(error){console.warn('Pocket Option result check failed:',symbol,String(error.message||error).slice(0,120));}
  }
  if(outcomes.length){
-  await require('./telegram').sendPocketResults(outcomes);
-  for(const item of outcomes)pending.delete(item.id);
+  const telegram=require('./telegram');
+  for(const item of outcomes){
+   const label=item.outcome==='WIN'?'🏆 <b>نتیجه پاکت آپشن: سود | WIN</b>':item.outcome==='DRAW'?'➖ <b>نتیجه پاکت آپشن: مساوی | DRAW</b>':'🛑 <b>نتیجه پاکت آپشن: ضرر | LOSS</b>';
+   const reply=[
+    label,
+    '💎 <b>'+item.symbol+'</b> · '+(item.direction==='CALL'?'🟢 CALL':'🔴 PUT'),
+    '📥 ورود: <code>'+item.entry+'</code>  |  📤 پایان: <code>'+item.exit+'</code>',
+    '⭐ امتیاز سیگنال: <b>'+item.score+'٪</b>',
+    '🕰️ زمان نتیجه: <code>'+new Date(item.expiryTime).toISOString()+'</code>',
+    '⚠️ نتیجه بر اساس کندل یک‌دقیقه‌ای OTCFeed است و ممکن است با قیمت اجرای واقعی متفاوت باشد.'
+   ].join('\n');
+   try{
+    await telegram.sendReply(item.messageId,reply);
+    pending.delete(item.id);
+   }catch(error){
+    console.warn('Pocket Option individual result reply failed:',item.symbol,String(error.message||error).slice(0,140));
+   }
+  }
  }
  return {checked:due.length,closed:outcomes.length};
 }
