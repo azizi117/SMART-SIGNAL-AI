@@ -88,6 +88,56 @@ function setAuthMessage(message,isError=false){$('auth-message').textContent=mes
 function renderAuth(){document.body.classList.toggle('authenticated',isAuthenticated);$('auth-form').hidden=isAuthenticated;$('auth-user').hidden=!isAuthenticated;$('auth-state').textContent=isAuthenticated?'شخصی و امن':'قفل';$('auth-state').classList.toggle('auth-on',isAuthenticated);$('paper-open').disabled=!latest||latest.side==='WAIT'||!isAuthenticated;if(isAuthenticated)setAuthMessage('ورود موفق؛ این فضای شخصی روی همین مرورگر فعال است.');history()}
 async function authAction(){const code=$('auth-code').value;if(!code){setAuthMessage('رمز ورود را وارد کنید.',true);return}const button=$('access-login');button.disabled=true;button.textContent='در حال بررسی…';try{await api('/access/login',{method:'POST',body:JSON.stringify({code})});isAuthenticated=true;$('auth-code').value='';renderAuth();setAuthMessage('ورود موفق بود.');await scan()}catch(e){setAuthMessage(e.message||'ورود ناموفق بود.',true)}finally{button.disabled=false;button.textContent='ورود به پنل'}}
 async function initAuth(){try{const s=await api('/access/session');isAuthenticated=!!s.authenticated;renderAuth();if(isAuthenticated)await scan()}catch(e){isAuthenticated=false;renderAuth();setAuthMessage(e.message||'بررسی وضعیت ورود ناموفق بود.',true)}}
+
+async function runProAnalysis(){
+ const symbol=$('symbol').value.trim().toUpperCase(),type=$('marketType').value,box=$('proResult'),button=$('proAnalyze');
+ button.disabled=true;button.textContent='در حال تحلیل سه تایم‌فریم…';box.textContent='دریافت داده‌های ۱۵ دقیقه، ۱ ساعت و ۴ ساعت…';
+ try{
+  const data=await api('/pro/analyze/'+encodeURIComponent(symbol)+'?marketType='+encodeURIComponent(type));
+  const grid=document.createElement('div');grid.className='pro-result-grid';
+  for(const [label,value] of [['جهت نهایی',data.side],['امتیاز ترکیبی',data.score+'/100'],['هم‌گرایی',data.consensus+'٪']]){
+   const item=document.createElement('div'),small=document.createElement('small'),strong=document.createElement('b');
+   small.textContent=label;strong.textContent=value;item.append(small,strong);grid.append(item);
+  }
+  const frames=document.createElement('div');frames.className='pro-frame-list';
+  for(const f of data.frames||[]){const row=document.createElement('div');row.className='pro-frame';const left=document.createElement('span'),right=document.createElement('span');left.textContent=f.interval+' · '+f.side;right.textContent='امتیاز '+f.score;row.append(left,right);frames.append(row)}
+  const note=document.createElement('p');note.className='notice';note.textContent=(data.reasons||[]).join(' | ');
+  box.replaceChildren(grid,frames,note);
+  if(data.side!=='WAIT'){$('riskEntry').value=data.entry;$('riskStop').value=data.stopLoss}
+ }catch(e){box.textContent=e.message}
+ finally{button.disabled=false;button.textContent='تحلیل چندتایم‌فریمی'}
+}
+async function runBacktest(){
+ const symbol=$('symbol').value.trim().toUpperCase(),type=$('marketType').value,interval=$('interval').value,box=$('backtestResult'),button=$('runBacktest');
+ button.disabled=true;button.textContent='در حال بک‌تست…';box.textContent='دریافت حداکثر ۵۰۰ کندل تاریخی و شبیه‌سازی معاملات…';
+ try{
+  const d=await api('/pro/backtest/'+encodeURIComponent(symbol)+'?marketType='+encodeURIComponent(type)+'&interval='+encodeURIComponent(interval));
+  const grid=document.createElement('div');grid.className='pro-result-grid';
+  for(const [label,value] of [['تعداد معاملات',d.tradeCount],['نرخ برد',d.winRate+'٪'],['بازده خالص',d.netR+'R'],['برد / باخت',d.wins+' / '+d.losses],['افت سرمایه برحسب R',d.maxDrawdownR+'R'],['میانگین هر معامله',d.averageR+'R']]){
+   const item=document.createElement('div'),small=document.createElement('small'),strong=document.createElement('b');small.textContent=label;strong.textContent=value;item.append(small,strong);grid.append(item);
+  }
+  const p=document.createElement('p');p.className='notice';p.textContent=d.method+' تعداد کندل: '+d.candleCount;
+  box.replaceChildren(grid,p);
+ }catch(e){box.textContent=e.message}
+ finally{button.disabled=false;button.textContent='اجرای بک‌تست ۵۰۰ کندل'}
+}
+async function calculateRisk(){
+ const box=$('riskResult'),button=$('calcRisk');button.disabled=true;
+ try{
+  const d=await api('/risk/calc',{method:'POST',body:JSON.stringify({
+   equity:Number($('riskEquity').value),riskPct:Number($('riskPct').value),
+   entry:Number($('riskEntry').value),stopLoss:Number($('riskStop').value)
+  })});
+  const grid=document.createElement('div');grid.className='pro-result-grid';
+  for(const [label,value] of [['مقدار ریسک مجاز',money(d.riskAmount)+' USDT'],['حجم دارایی',d.quantity.toPrecision(6)],['ارزش تقریبی پوزیشن',money(d.notional)+' USDT']]){
+   const item=document.createElement('div'),small=document.createElement('small'),strong=document.createElement('b');small.textContent=label;strong.textContent=value;item.append(small,strong);grid.append(item);
+  }
+  box.replaceChildren(grid);
+ }catch(e){box.textContent=e.message}
+ finally{button.disabled=false}
+}
+
+$('proAnalyze').addEventListener('click',runProAnalysis);$('runBacktest').addEventListener('click',runBacktest);$('calcRisk').addEventListener('click',calculateRisk);
 $('access-login').addEventListener('click',authAction);$('auth-code').addEventListener('keydown',e=>{if(e.key==='Enter')authAction()});
 $('sign-out').addEventListener('click',async()=>{try{await api('/access/logout',{method:'POST'})}finally{isAuthenticated=false;renderAuth();setAuthMessage('از پنل خارج شدید.')}});
 $('scan').addEventListener('click',scan);$('marketScan').addEventListener('click',scanMarkets);$('refresh').addEventListener('click',()=>{health();scan();history()});$('symbol').addEventListener('keydown',e=>{if(e.key==='Enter')scan()});$('paper-open').addEventListener('click',async()=>{if(!latest||latest.side==='WAIT'||!isAuthenticated)return;const b=$('paper-open');b.disabled=true;try{await api('/paper',{method:'POST',body:JSON.stringify({symbol:latest.symbol,side:latest.side,entry:latest.entry,stopLoss:latest.stopLoss,takeProfits:latest.takeProfits})});await history();b.textContent='معامله ذخیره شد'}catch(e){$('notice').textContent='ثبت معامله ناموفق بود: '+(e.message||'خطای ذخیره‌سازی');b.disabled=false}});
