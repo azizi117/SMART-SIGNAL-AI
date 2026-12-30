@@ -1,3 +1,4 @@
+const {market}=require('./market');
 const sent=new Map();
 let queue=Promise.resolve();
 let windowStarted=Date.now(),sentInWindow=0;
@@ -66,41 +67,47 @@ function formatSignal(s){
  ];
  return lines.join('\n');
 }
-function chartConfig(signal){
- const values=[Number(signal.entry),Number(signal.stopLoss),...(Array.isArray(signal.takeProfits)?signal.takeProfits.slice(0,3).map(Number):[])];
- const labels=['ENTRY','STOP LOSS',...(Array.isArray(signal.takeProfits)?signal.takeProfits.slice(0,3).map((_,i)=>'TARGET '+(i+1)):[])];
- if(values.some(v=>!Number.isFinite(v)||v<=0))throw new Error('Invalid signal price levels for chart.');
- const buy=signal.side==='BUY';
+function chartConfig(signal,candles){
+ const rows=Array.isArray(candles)?candles.slice(-60):[];
+ if(rows.length<20)throw new Error('Not enough real Toobit candles to build the signal chart.');
+ const data=rows.map(k=>({x:Number(k.time),o:Number(k.open),h:Number(k.high),l:Number(k.low),c:Number(k.close)}));
+ if(data.some(k=>![k.x,k.o,k.h,k.l,k.c].every(Number.isFinite)||k.o<=0||k.h<=0||k.l<=0||k.c<=0))throw new Error('Invalid real candle data.');
+ const annotations={};
+ const addLevel=(key,label,value,color)=>{
+  const n=Number(value);
+  if(Number.isFinite(n)&&n>0)annotations[key]={type:'line',yMin:n,yMax:n,borderColor:color,borderWidth:2,borderDash:[6,4],label:{display:true,content:label,position:'end',color:'#f8fafc',backgroundColor:color,font:{size:11,weight:'bold'}}};
+ };
+ addLevel('entry','ENTRY',signal.entry,'#38bdf8');
+ addLevel('stop','STOP LOSS',signal.stopLoss,'#fb7185');
+ (Array.isArray(signal.takeProfits)?signal.takeProfits.slice(0,3):[]).forEach((v,i)=>addLevel('tp'+(i+1),'TP '+(i+1),v,'#34d399'));
  return {
-  type:'bar',
-  data:{labels,datasets:[{
-   label:'Price level',
-   data:values,
-   backgroundColor:labels.map((label)=>label==='ENTRY'?'#38bdf8':label==='STOP LOSS'?'#fb7185':'#34d399'),
-   borderRadius:8,
-   borderSkipped:false,
-   barThickness:24
-  }]},
+  type:'candlestick',
+  data:{datasets:[{label:String(signal.symbol||'')+' • '+String(signal.interval||'1h'),data, color:{up:'#22c55e',down:'#ef4444',unchanged:'#94a3b8'},borderColor:{up:'#22c55e',down:'#ef4444',unchanged:'#94a3b8'}}]},
   options:{
-   indexAxis:'y',responsive:false,
+   responsive:false,
    plugins:{
     legend:{display:false},
-    title:{display:true,text:(buy?'BUY':'SELL')+' SIGNAL  •  '+String(signal.symbol||''),color:'#f8fafc',font:{size:20,weight:'bold'},padding:{top:18,bottom:16}},
-    subtitle:{display:true,text:(signal.marketType==='futures'?'USDT-M FUTURES':'SPOT')+'  |  '+String(signal.interval||'1h')+'  |  SCORE '+Number(signal.score||0)+'/100',color:'#cbd5e1',font:{size:12},padding:{bottom:12}},
-    datalabels:{display:true,anchor:'end',align:'right',color:'#f8fafc',font:{weight:'bold',size:12},formatter:(v)=>Number(v).toLocaleString('en-US',{maximumFractionDigits:8})}
+    title:{display:true,text:(signal.side==='BUY'?'BUY':'SELL')+'  •  '+String(signal.symbol||''),color:'#f8fafc',font:{size:22,weight:'bold'},padding:{top:18,bottom:8}},
+    subtitle:{display:true,text:'TOOBIT LIVE MARKET CANDLES  |  '+String(signal.interval||'1h')+'  |  '+(signal.marketType==='futures'?'USDT-M FUTURES':'SPOT'),color:'#cbd5e1',font:{size:12},padding:{bottom:14}},
+    annotation:{annotations}
    },
    scales:{
-    x:{display:false,grid:{display:false},beginAtZero:false},
-    y:{ticks:{color:'#e2e8f0',font:{size:12,weight:'bold'}},grid:{display:false}}
+    x:{type:'timeseries',time:{tooltipFormat:'yyyy-MM-dd HH:mm'},ticks:{color:'#cbd5e1',maxTicksLimit:7},grid:{color:'rgba(148,163,184,0.12)'}},
+    y:{position:'right',ticks:{color:'#cbd5e1',maxTicksLimit:8},grid:{color:'rgba(148,163,184,0.12)'}}
    }
   }
  };
 }
 async function createSignalImage(signal){
- const chart=encodeURIComponent(JSON.stringify(chartConfig(signal)));
- const url='https://quickchart.io/chart?width=900&height=520&format=png&version=4&backgroundColor=%23101827&c='+chart;
- const response=await fetch(url,{signal:AbortSignal.timeout(15000)});
- if(!response.ok)throw new Error('Signal chart image generation failed.');
+ const source=await market(signal.symbol,signal.interval||'1h',80,signal.marketType||'spot');
+ const config=chartConfig(signal,source.candles);
+ const response=await fetch('https://quickchart.io/chart',{
+  method:'POST',
+  headers:{'content-type':'application/json',accept:'image/png'},
+  body:JSON.stringify({chart:config,width:1100,height:650,format:'png',version:'4',backgroundColor:'#101827',devicePixelRatio:2}),
+  signal:AbortSignal.timeout(20000)
+ });
+ if(!response.ok)throw new Error('Real Toobit candlestick image generation failed.');
  const bytes=await response.arrayBuffer();
  if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('Signal chart image size is invalid.');
  return new Blob([bytes],{type:'image/png'});
