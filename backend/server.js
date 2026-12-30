@@ -137,4 +137,23 @@ app.use((err,req,res,next)=>{
  res.status(status).json({error:status===400?'درخواست نامعتبر است':'خطای داخلی سرویس'});
 });
 const port=Number(process.env.PORT)||3000;
-app.listen(port,()=>console.log('SMART SIGNAL AI listening on '+port));
+// Automatic market scan: one instance, five-minute cadence, scanner prevents overlapping jobs.
+const AUTO_SCAN_INTERVAL_MS=5*60*1000;
+let autoScanStarting=false;
+async function runAutomaticScan(){
+ if(autoScanStarting)return;
+ autoScanStarting=true;
+ try{
+  const job=await startScan('both');
+  console.log('Automatic market scan:',job.id,job.status,job.marketType);
+ }catch(error){
+  console.warn('Automatic market scan could not start:',String(error.message||error).slice(0,180));
+ }finally{
+  autoScanStarting=false;
+ }
+}
+const autoScanWarmup=setTimeout(runAutomaticScan,20000);
+autoScanWarmup.unref?.();
+const autoScanTimer=setInterval(runAutomaticScan,AUTO_SCAN_INTERVAL_MS);
+autoScanTimer.unref?.();
+app.listen(port,()=>console.log('SMART SIGNAL AI listening on '+port+'; automatic scan every 5 minutes'));
