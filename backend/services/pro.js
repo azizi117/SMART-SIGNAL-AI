@@ -2,16 +2,22 @@ const {market}=require('./market');
 const {analyze}=require('../../engine/analyzer');
 
 async function analyzeMulti(symbol,marketType='spot'){
- const data=await market(symbol,'10m',160,marketType);
+ const [data,higherData]=await Promise.all([
+  market(symbol,'10m',160,marketType),
+  market(symbol,'1h',120,marketType)
+ ]);
  const base=analyze(data);
- const side=base.side;
- const confidence=side==='SELL'?100-base.score:base.score;
+ const higher=analyze(higherData);
+ const aligned=base.side!=='WAIT'&&base.side===higher.side;
+ const side=aligned?base.side:'WAIT';
+ const confidence=aligned?(side==='SELL'?100-base.score:base.score):0;
  return {
-  ...base,symbol,marketType,side,consensus:Math.round(confidence),confidence,
-  interval:'10m',frames:[{interval:'10m',side:base.side,score:base.score,weight:1}],
-  reasons:['تحلیل فقط بر اساس کندل‌های ۱۰ دقیقه‌ای'],
-  createdAt:new Date().toISOString(),mode:'SINGLE_TIMEFRAME_RULE_BASED_PAPER_ONLY',
-  notice:'تحلیل قانون‌محور و آزمایشی است؛ AI آموزش‌دیده یا تضمین سود نیست.'
+  ...base,symbol,marketType,side,consensus:confidence,confidence,
+  interval:'10m',frames:[{interval:'10m',side:base.side,score:base.score,weight:1},{interval:'1h',side:higher.side,score:higher.score,weight:1}],
+  confirmationGroups:Math.min(base.confirmationGroups||0,higher.confirmationGroups||0),
+  reasons:aligned?base.reasons.concat('تأیید هم‌جهت تایم‌فریم یک‌ساعته'):['عدم تأیید هم‌جهت در تایم‌فریم ۱۰ دقیقه و یک‌ساعته'],
+  createdAt:new Date().toISOString(),mode:'DUAL_TIMEFRAME_18_CONFIRMATION_PAPER_ONLY',
+  notice:'سیگنال فقط با ۱۸ تأیید در پنج گروه و هم‌جهتی تایم‌فریم‌های ۱۰ دقیقه و یک ساعت صادر می‌شود؛ سود تضمین نیست.'
  };
 }
 
