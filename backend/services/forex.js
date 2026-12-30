@@ -1,8 +1,11 @@
 const BASE='https://api.twelvedata.com';
-const PAIRS=['EUR/USD','GBP/USD','USD/JPY','AUD/USD','USD/CAD','USD/CHF','NZD/USD'];
+const PAIRS=['EUR/USD','GBP/USD','USD/JPY','AUD/USD','USD/CAD'];
 const INTERVAL_MS=600000;
+const cache=new Map();
 
 async function market(symbol,interval='10m',limit=200){
+ const cached=cache.get(symbol);
+ if(cached&&Date.now()-cached.fetchedAt<60000)return cached.data;
  if(interval!=='10m')throw new Error('Forex currently supports the 10-minute signal timeframe only.');
  if(!PAIRS.includes(symbol))throw new Error('Forex symbol is not in the enabled pair list.');
  const key=process.env.TWELVE_DATA_API_KEY;
@@ -35,6 +38,8 @@ async function market(symbol,interval='10m',limit=200){
  if(candles.length<90)throw new Error('Not enough complete 10-minute Forex candles returned by Twelve Data.');
  const last=candles.at(-1);
  if(Date.now()-last.time>30*60*1000)throw new Error('Forex market data is stale or the market is closed.');
- return {symbol,provider:'Twelve Data',marketType:'forex',assetClass:'FOREX',interval,candles,last:last.close};
+ const data={symbol,provider:'Twelve Data',marketType:'forex',assetClass:'FOREX',interval,candles,last:last.close};
+ cache.set(symbol,{fetchedAt:Date.now(),data});
+ return data;
 }
 module.exports={market,PAIRS};
