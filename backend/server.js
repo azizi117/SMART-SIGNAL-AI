@@ -179,7 +179,7 @@ async function runAutomaticScan(){
  try{
   const state=telegram.status();
   const forexOn=state.forexEnabled===true;
-  const forex1mOn=state.pocketOptionEnabled===true;
+  const forex1mOn=state.forex1mEnabled===true;
   const futuresOn=state.futuresEnabled===true;
   const anyForexOn=forexOn||forex1mOn;
   if(!anyForexOn&&!futuresOn){
