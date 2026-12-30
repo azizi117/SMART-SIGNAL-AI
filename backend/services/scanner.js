@@ -78,8 +78,9 @@ async function runJob(job,selected){
   if(telegram.status().enabled){
    for(const signal of selectedSignals){
     try{
-     const result=await telegram.publishSignal(signal);
-     if(result.sent&&result.messageId)telegram.trackSignal(signal,result.messageId);
+     const outboundSignal={...signal,signalCreatedAt:new Date().toISOString()};
+     const result=await telegram.publishSignal(outboundSignal);
+     if(result.sent&&result.messageId)telegram.trackSignal(outboundSignal,result.messageId);
      console.log('Telegram selected signal:',signal.symbol,signal.side,'historical win rate',signal.historicalWinRate,'sent',!!result.sent);
     }catch(error){console.warn('Telegram signal delivery failed:',signal.symbol,String(error.message||error).slice(0,160));}
    }
