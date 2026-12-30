@@ -1,0 +1,10 @@
+let latest=null;
+const $=id=>document.getElementById(id);
+async function api(path,options){const r=await fetch('/api'+path,{headers:{'content-type':'application/json'},...options});const j=await r.json();if(!r.ok)throw new Error(j.error||'خطای سرویس');return j;}
+async function health(){try{const h=await api('/health');$('api').textContent='API متصل · '+h.mode;}catch{$('api').textContent='API قطع است';}}
+function money(v){return Number(v).toLocaleString('en-US',{maximumFractionDigits:6});}
+async function scan(){const symbol=$('symbol').value.trim().toUpperCase();$('scan').disabled=true;try{latest=await api('/analyze/'+encodeURIComponent(symbol));$('price').textContent=money(latest.price);$('side').textContent=latest.side;$('score').textContent=latest.score+'/100';$('rsi').textContent=latest.rsi?.toFixed(2)??'—';$('time').textContent=new Date(latest.createdAt).toLocaleString('fa-IR');$('levels').innerHTML='<b>ورود:</b> '+money(latest.entry)+' · <b>حد ضرر:</b> '+money(latest.stopLoss)+'<br>'+latest.takeProfits.map((x,i)=>'<b>TP'+(i+1)+':</b> '+money(x)).join(' · ');$('reasons').replaceChildren(...latest.reasons.map(t=>{const li=document.createElement('li');li.textContent=t;return li;}));$('notice').textContent=latest.notice;$('paper').disabled=latest.side==='WAIT';}catch(e){$('levels').textContent=e.message;}finally{$('scan').disabled=false;}}
+async function history(){try{const rows=await api('/paper');$('trades').textContent=rows.length?rows.map(t=>t.symbol+' · '+t.side+' · '+t.status+' · '+(t.pnlPct==null?'باز':t.pnlPct.toFixed(2)+'%')).join(' | '):'هنوز معامله‌ای ثبت نشده است.';}catch(e){$('trades').textContent=e.message;}}
+$('scan').onclick=scan;$('refresh').onclick=()=>{health();scan();history();};
+$('paper').onclick=async()=>{if(!latest||latest.side==='WAIT')return;try{await api('/paper',{method:'POST',body:JSON.stringify({symbol:latest.symbol,side:latest.side,entry:latest.entry,stopLoss:latest.stopLoss,takeProfits:latest.takeProfits})});await history();}catch(e){alert(e.message);}};
+health();scan();history();
