@@ -53,7 +53,7 @@ async function runJob(job,selected){
   await Promise.all(Array.from({length:5},worker));
   job.results.sort((a,b)=>b.score-a.score);
   const shortlist=job.results.filter(x=>x.side==='BUY'||x.side==='SELL')
-   .map(x=>({...x,baseConfidence:x.side==='BUY'?x.score:100-x.score}))
+   .map(x=>({...x,baseConfidence:Number(x.confidence??x.score)}))
    .filter(x=>x.baseConfidence>=70).sort((a,b)=>b.baseConfidence-a.baseConfidence).slice(0,12);
   const evaluated=[];
   let cursor=0;
