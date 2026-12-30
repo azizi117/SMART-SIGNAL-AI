@@ -5,6 +5,7 @@ let symbolsCache=[];
 let symbolsCacheAt=0;
 let running=false;
 let timer=null;
+let blocked=false;
 const seen=new Map();
 const SYMBOL_CACHE_MS=6*60*60*1000;
 const MINUTE=60000;
@@ -13,9 +14,9 @@ function plan(){return String(process.env.OTCFEED_PLAN||'free').trim().toLowerCa
 function status(){
  const configured=!!process.env.OTCFEED_API_KEY;
  const tier=plan();
- return {configured,plan:tier,enabled:configured&&PAID_PLANS.has(tier),marketEnabled:require('./telegram').marketIsEnabled('pocketoption'),
+ return {configured,plan:tier,enabled:configured&&PAID_PLANS.has(tier)&&!blocked,blocked,marketEnabled:require('./telegram').marketIsEnabled('pocketoption'),
   symbols:symbolsCache.length,pending:pending.size,mode:'PAPER_ONLY',
-  message:!configured?'کلید OTCFeed در Render تنظیم نشده است.':!PAID_PLANS.has(tier)?'برای اسکن پیوسته یک‌دقیقه‌ای، پلن Starter یا بالاتر لازم است.':'اتصال داده آماده است؛ روشن‌کردن بازار از تلگرام انجام می‌شود.'};
+  message:!configured?'کلید OTCFeed در Render تنظیم نشده است.':blocked?'OTCFeed محدودیت پلن یا سهمیه را گزارش کرده؛ اسکن خودکار متوقف شده است.':!PAID_PLANS.has(tier)?'برای اسکن پیوسته یک‌دقیقه‌ای، پلن Starter یا بالاتر لازم است.':'اتصال داده آماده است؛ روشن‌کردن بازار از تلگرام انجام می‌شود.'};
 }
 async function request(path,params={}){
  const key=process.env.OTCFEED_API_KEY;
@@ -25,8 +26,8 @@ async function request(path,params={}){
  const body=await response.json().catch(()=>({}));
  if(!response.ok||body.ok===false){
   const code=body.code||'http_'+response.status;
-  if(code==='daily_quota_exceeded')throw new Error('سهمیه روزانه OTCFeed تمام شده؛ تا ساعت ۰۰:۰۰ UTC درخواست جدید ارسال نمی‌شود.');
-  if(response.status===403)throw new Error('پلن OTCFeed اجازه دریافت این نماد یا endpoint را نمی‌دهد.');
+  if(code==='daily_quota_exceeded'){blocked=true;throw new Error('سهمیه روزانه OTCFeed تمام شده؛ تا ساعت ۰۰:۰۰ UTC درخواست جدید ارسال نمی‌شود.');}
+  if(response.status===403){blocked=true;throw new Error('پلن OTCFeed اجازه دریافت این نماد یا endpoint را نمی‌دهد؛ اسکن برای جلوگیری از درخواست تکراری متوقف شد.');}
   throw new Error('OTCFeed '+response.status+' '+code+': '+String(body.error||'request failed').slice(0,120));
  }
  return body;
