@@ -4,6 +4,8 @@ async function signalMarket(s,limit){return s.assetClass==='FOREX'||s.marketType
 const sent=new Map();
 const pocketSent=new Map();
 const pending=new Map();
+// Throttle 1m outcome lookups per symbol to stay within Twelve Data API credits.
+const forexOneMinuteResultAttempts=new Map();
 let queue=Promise.resolve();
 let runtimeEnabled=null;
 const marketEnabled={forex:true,futures:true,pocketoption:false};
@@ -274,12 +276,29 @@ async function checkTrackedSignals(intervalFilter='all'){
  if(!pending.size)return {checked:0,closed:0};
  let checked=0,closed=0;
  const outcomes=[];
+ const oneMinuteDataBySymbol=new Map();
  for(const [id,s] of [...pending]){
   const isForexOneMinute=(s.marketType==='forex'||s.assetClass==='FOREX')&&s.interval==='1m';
   if(intervalFilter==='1m'&&!isForexOneMinute)continue;
   if(intervalFilter==='other'&&isForexOneMinute)continue;
   try{
-   const data=await signalMarket(s,80);
+   let data;
+   if(isForexOneMinute){
+    // Wait until the first post-signal 1m candle has had time to close and publish.
+    if(Date.now()<s.lastCandleTime+65000)continue;
+    if(oneMinuteDataBySymbol.has(s.symbol)){
+     data=await oneMinuteDataBySymbol.get(s.symbol);
+    }else{
+     const lastAttempt=forexOneMinuteResultAttempts.get(s.symbol)||0;
+     if(Date.now()-lastAttempt<45000)continue;
+     forexOneMinuteResultAttempts.set(s.symbol,Date.now());
+     const request=signalMarket(s,80);
+     oneMinuteDataBySymbol.set(s.symbol,request);
+     data=await request;
+    }
+   }else{
+    data=await signalMarket(s,80);
+   }
    const fresh=data.candles.filter(k=>k.time>s.lastCandleTime);
    if(!fresh.length)continue;
    checked++;
