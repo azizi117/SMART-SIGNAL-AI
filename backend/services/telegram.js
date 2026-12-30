@@ -274,7 +274,7 @@ async function handleControlUpdate(update){
  const chat=message?.chat||callback?.message?.chat;
  if(!user||!chat||chat.type!=='private')return;
  const owner=String(process.env.TELEGRAM_ADMIN_ID||'');
- if(message?.text&&/^\\/(id|start|menu)(?:\\s|$)/.test(message.text)){
+ if(message?.text&&/^\/(id|start|menu)(?:\s|$)/.test(message.text)){
   if(message.text.startsWith('/id')){
    await telegramCall('sendMessage',{chat_id:chat.id,text:'شناسه عددی تلگرام شما: '+user.id+'\\nاین عدد را فقط در تنظیمات خصوصی سرور به‌عنوان TELEGRAM_ADMIN_ID ثبت کن.'});
    return;
