@@ -299,7 +299,7 @@ async function checkTrackedSignals(){
     '📈 تغییر قیمت: <b>'+faNumber(pnlPct)+'٪</b>',
     '🕰️ زمان نتیجه: <code>'+iranTime(exitTime)+'</code>',
     '⚠️ نتیجه بر اساس لمس قیمت در کندل ۱۰ دقیقه‌ای است؛ کارمزد و لغزش لحاظ نشده است.'
-   ].join('\\n');
+   ].join('\n');
    try{
     await sendReply(s.messageId,reply);
     pending.delete(id);
