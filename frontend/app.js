@@ -148,8 +148,20 @@ async function refreshTelegram(){
   score.textContent=d.minScore+'/100';
   state.textContent=d.enabled?'ارسال خودکار فعال':d.configured?'تنظیم شده ولی غیرفعال':'نیازمند تنظیمات';
   state.classList.toggle('auth-on',d.enabled);
-  message.textContent=d.enabled?'اتصال پیکربندی شده است. برای بررسی نهایی پیام آزمایشی ارسال کن.':'در Render باید TELEGRAM_BOT_TOKEN و TELEGRAM_CHAT_ID ثبت شوند و TELEGRAM_ENABLED برابر true باشد.';
+  const toggle=$('telegramToggle');toggle.textContent=d.enabled?'خاموش کردن دریافت سیگنال':'روشن کردن دریافت سیگنال';toggle.className=d.enabled?'ghost':'primary';toggle.disabled=!d.configured;
+  message.textContent=d.enabled?'دریافت سیگنال روشن است؛ اسکن بازار مستقل ادامه دارد.':'دریافت سیگنال خاموش است؛ اسکن بازار ادامه دارد و با روشن‌کردن دوباره، ارسال سیگنال‌ها از سر گرفته می‌شود.';
  }catch(e){state.textContent='خطا';message.textContent=e.message}
+}
+async function toggleTelegram(){
+ const button=$('telegramToggle'),message=$('telegramMessage');
+ button.disabled=true;
+ try{
+  const current=await api('/telegram/status');
+  const next=await api('/telegram/toggle',{method:'POST',body:JSON.stringify({enabled:!current.enabled})});
+  message.textContent=next.enabled?'دریافت سیگنال روشن شد؛ اسکن بازار ادامه دارد.':'دریافت سیگنال خاموش شد؛ اسکن بازار همچنان ادامه دارد.';
+  await refreshTelegram();
+ }catch(e){message.textContent=e.message}
+ finally{button.disabled=false}
 }
 async function testTelegram(){
  const button=$('telegramTest'),message=$('telegramMessage');button.disabled=true;button.textContent='در حال ارسال…';
@@ -158,7 +170,7 @@ async function testTelegram(){
  finally{button.disabled=false;button.textContent='ارسال پیام آزمایشی'}
 }
 
-$('telegramRefresh').addEventListener('click',refreshTelegram);$('telegramTest').addEventListener('click',testTelegram);
+$('telegramRefresh').addEventListener('click',refreshTelegram);$('telegramTest').addEventListener('click',testTelegram);$('telegramToggle').addEventListener('click',toggleTelegram);
 $('proAnalyze').addEventListener('click',runProAnalysis);$('runBacktest').addEventListener('click',runBacktest);$('calcRisk').addEventListener('click',calculateRisk);
 $('access-login').addEventListener('click',authAction);$('auth-code').addEventListener('keydown',e=>{if(e.key==='Enter')authAction()});
 $('sign-out').addEventListener('click',async()=>{try{await api('/access/logout',{method:'POST'})}finally{isAuthenticated=false;renderAuth();setAuthMessage('از پنل خارج شدید.')}});
