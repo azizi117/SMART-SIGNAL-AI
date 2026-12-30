@@ -184,4 +184,4 @@ const resultCheckTimer=setInterval(async()=>{
  }catch(error){console.warn('Scheduled signal result check failed:',String(error.message||error).slice(0,160));}
 },RESULT_CHECK_INTERVAL_MS);
 resultCheckTimer.unref?.();
-app.listen(port,()=>{console.log('SMART SIGNAL AI listening on '+port+'; private Telegram market controls enabled; scanning every 10 minutes');telegram.startControlBot();});
+app.listen(port,()=>{console.log('SMART SIGNAL AI listening on '+port+'; private Telegram market controls enabled; scanning every minute; batching results every 10 minutes');telegram.startControlBot();});
