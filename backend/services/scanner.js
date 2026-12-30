@@ -76,7 +76,7 @@ async function runJob(job,selected){
   await Promise.all(Array.from({length:3},evaluateWorker));
   evaluated.sort((a,b)=>b.rankScore-a.rankScore);
   const selectedSignals=evaluated.slice(0,2);
-  if(telegram.status().enabled&&telegram.marketIsEnabled('toobit')){
+  if(telegram.status().enabled&&telegram.marketIsEnabled('futures')){
    for(const signal of selectedSignals){
     try{
      const outboundSignal={...signal,signalCreatedAt:new Date().toISOString()};
