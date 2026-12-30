@@ -1,0 +1,39 @@
+const BASE='https://api.twelvedata.com';
+const PAIRS=['EUR/USD','GBP/USD','USD/JPY','AUD/USD','USD/CAD','USD/CHF','NZD/USD'];
+const INTERVAL_MS=600000;
+
+async function market(symbol,interval='10m',limit=200){
+ if(interval!=='10m')throw new Error('Forex currently supports the 10-minute signal timeframe only.');
+ if(!PAIRS.includes(symbol))throw new Error('Forex symbol is not in the enabled pair list.');
+ const key=process.env.TWELVE_DATA_API_KEY;
+ if(!key)throw new Error('TWELVE_DATA_API_KEY is not configured in Render.');
+ const url=new URL(BASE+'/time_series');
+ url.searchParams.set('symbol',symbol);
+ url.searchParams.set('interval','5min');
+ url.searchParams.set('outputsize',String(Math.min(500,Math.max(120,Math.min(500,Math.trunc(limit)*2+10)))));
+ url.searchParams.set('timezone','UTC');
+ url.searchParams.set('apikey',key);
+ const response=await fetch(url,{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)});
+ const body=await response.json().catch(()=>null);
+ if(!response.ok||!body||body.status==='error'||!Array.isArray(body.values)){
+  const detail=body?.message||body?.code||'Unknown Twelve Data response';
+  throw new Error('Twelve Data: '+String(detail).slice(0,150));
+ }
+ const source=body.values.map(v=>{
+  const time=Date.parse(String(v.datetime).replace(' ','T')+'Z');
+  return {time,open:Number(v.open),high:Number(v.high),low:Number(v.low),close:Number(v.close),volume:0};
+ }).filter(k=>Number.isFinite(k.time)&&[k.open,k.high,k.low,k.close].every(n=>Number.isFinite(n)&&n>0)).sort((a,b)=>a.time-b.time);
+ const groups=new Map();
+ for(const k of source){
+  const bucket=Math.floor(k.time/INTERVAL_MS)*INTERVAL_MS;
+  const g=groups.get(bucket);
+  if(!g)groups.set(bucket,{time:bucket,open:k.open,high:k.high,low:k.low,close:k.close,count:1});
+  else{g.high=Math.max(g.high,k.high);g.low=Math.min(g.low,k.low);g.close=k.close;g.count++;}
+ }
+ const candles=[...groups.values()].filter(g=>g.count===2).map(({count,...k})=>k).slice(-Math.max(50,Math.min(250,Math.trunc(limit)||200)));
+ if(candles.length<90)throw new Error('Not enough complete 10-minute Forex candles returned by Twelve Data.');
+ const last=candles.at(-1);
+ if(Date.now()-last.time>30*60*1000)throw new Error('Forex market data is stale or the market is closed.');
+ return {symbol,provider:'Twelve Data',marketType:'forex',assetClass:'FOREX',interval,candles,last:last.close};
+}
+module.exports={market,PAIRS};
