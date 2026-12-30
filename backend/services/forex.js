@@ -35,7 +35,7 @@ async function market(symbol,interval='10m',limit=200){
   if(!g)groups.set(bucket,{time:bucket,open:k.open,high:k.high,low:k.low,close:k.close,count:1});
   else{g.high=Math.max(g.high,k.high);g.low=Math.min(g.low,k.low);g.close=k.close;g.count++;}
  }
- const candles=[...groups.values()].filter(g=>interval==='1m'?g.count===1:g.count===2).map(({count,...k})=>k).slice(-Math.max(50,Math.min(250,Math.trunc(limit)||200)));
+ const candles=[...groups.values()].filter(g=>interval==='1m'?(g.count===1&&g.time+60000<=Date.now()):g.count===2).map(({count,...k})=>k).slice(-Math.max(50,Math.min(250,Math.trunc(limit)||200)));
  const minimumCandles=Math.min(90,Math.max(50,Math.floor(requested*0.75)));
  if(candles.length<minimumCandles)throw new Error('Not enough complete 10-minute Forex candles returned by Twelve Data.');
  const last=candles.at(-1);
