@@ -1,5 +1,6 @@
 const {market}=require('./market');
 const sent=new Map();
+const pending=new Map();
 let queue=Promise.resolve();
 let runtimeEnabled=null;
 let windowStarted=Date.now(),sentInWindow=0;
@@ -173,7 +174,60 @@ function publishSignal(signal){
   sent.delete(key);sentInWindow=Math.max(0,sentInWindow-1);throw error;
  });
 }
+async function sendReply(messageId,text){
+ const c=config();
+ if(!c.token||!c.chatId||!messageId)return;
+ const response=await fetch('https://api.telegram.org/bot'+c.token+'/sendMessage',{
+  method:'POST',headers:{'content-type':'application/json'},
+  body:JSON.stringify({chat_id:c.chatId,text,parse_mode:'HTML',reply_to_message_id:messageId,allow_sending_without_reply:true}),
+  signal:AbortSignal.timeout(12000)
+ });
+ const data=await response.json().catch(()=>null);
+ if(!response.ok||!data?.ok)throw new Error('Telegram result reply failed');
+}
+function trackSignal(signal,messageId){
+ if(!messageId)return false;
+ const id=signal.symbol+'|'+signal.marketType+'|'+signal.side+'|'+signal.createdAt;
+ pending.set(id,{...signal,messageId,lastCandleTime:Number(signal.signalCandleTime)||Date.now(),createdAtMs:Date.now()});
+ return true;
+}
+async function checkTrackedSignals(){
+ if(!pending.size)return {checked:0,closed:0};
+ let checked=0,closed=0;
+ for(const [id,s] of [...pending]){
+  try{
+   const data=await market(s.symbol,s.interval||'1h',80,s.marketType||'spot');
+   const fresh=data.candles.filter(k=>k.time>s.lastCandleTime);
+   if(!fresh.length)continue;
+   checked++;
+   let outcome=null,exitPrice=null,exitTime=null;
+   for(const bar of fresh){
+    const stopHit=s.side==='BUY'?bar.low<=s.stopLoss:bar.high>=s.stopLoss;
+    const target=Number(s.takeProfits?.[0]);
+    const targetHit=s.side==='BUY'?bar.high>=target:bar.low<=target;
+    if(stopHit){outcome='LOSS';exitPrice=Number(s.stopLoss);exitTime=bar.time;break;}
+    if(targetHit){outcome='WIN';exitPrice=target;exitTime=bar.time;break;}
+   }
+   if(outcome){
+    const pnlPct=(exitPrice-Number(s.entry))/Number(s.entry)*100*(s.side==='BUY'?1:-1);
+    const text='📊 <b>نتیجه سیگنال SMART SIGNAL AI</b>\n\n'+
+     '💎 <b>'+escapeHtml(s.symbol)+'</b> · '+(s.side==='BUY'?'🟢 BUY':'🔴 SELL')+'\n'+
+     (outcome==='WIN'?'🏆 <b>هدف اول لمس شد</b>':'🛑 <b>حد ضرر لمس شد</b>')+'\n'+
+     '🎯 ورود: <code>'+price(s.entry)+'</code>\n'+
+     '📍 خروج: <code>'+price(exitPrice)+'</code>\n'+
+     '📈 نتیجه قیمت: <b>'+faNumber(pnlPct)+'٪</b>\n'+
+     '🕰️ زمان بررسی: <code>'+iranTime()+'</code>\n'+
+     '⚠️ محاسبه بر اساس لمس قیمت در کندل؛ کارمزد و لغزش لحاظ نشده است.';
+    await sendReply(s.messageId,text);
+    pending.delete(id);closed++;
+   }else{
+    pending.set(id,{...s,lastCandleTime:fresh.at(-1).time});
+   }
+  }catch(error){console.warn('Signal outcome check failed:',s.symbol,String(error.message||error).slice(0,120));}
+ }
+ return {checked,closed};
+}
 async function sendTest(){
  return sendText('✅ <b>SMART SIGNAL AI</b>\nاتصال ربات به کانال با موفقیت آزمایش شد.\nاین پیام فقط تست اتصال است؛ هیچ سفارش واقعی ارسال نمی‌شود.');
 }
-module.exports={status,setEnabled,publishSignal,sendTest};
+module.exports={status,setEnabled,publishSignal,trackSignal,checkTrackedSignals,sendTest};
