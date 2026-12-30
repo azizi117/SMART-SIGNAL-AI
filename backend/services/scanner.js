@@ -1,6 +1,7 @@
 const crypto=require('crypto');
 const {market,exchangeInfo,ticker24h}=require('./market');
 const {analyze}=require('../../engine/analyzer');
+const {publishSignal}=require('./telegram');
 
 const jobs=new Map();
 let activeJobId=null;
@@ -35,7 +36,9 @@ async function runJob(job,selected){
     try{
      const data=await market(item.symbol,'1h',100,item.marketType);
      const signal=analyze(data);
-     job.results.push({...signal,marketType:item.marketType,change24h:tickerMaps.get(item.marketType)?.get(item.symbol)??null});
+     const enriched={...signal,marketType:item.marketType,change24h:tickerMaps.get(item.marketType)?.get(item.symbol)??null};
+     job.results.push(enriched);
+     publishSignal(enriched).catch(e=>console.warn('Telegram signal delivery failed:',e.message));
     }catch(e){
      job.failed++;
      if(job.errors.length<200)job.errors.push({symbol:item.symbol,marketType:item.marketType,error:String(e.message||'Market data error').slice(0,160)});
