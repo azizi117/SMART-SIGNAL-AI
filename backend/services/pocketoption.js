@@ -80,6 +80,7 @@ function analyze(candles,symbol){
  const bars=candles.filter(x=>x.complete===true).sort((a,b)=>a.time-b.time);
  if(bars.length<30) return null;
  const recent=bars.slice(-30);
+ if(Date.now()/1000-recent.at(-1).time>100)return null;
  for(let i=1;i<recent.length;i++)if(recent[i].time-recent[i-1].time!==60)return null;
  const closes=recent.map(x=>Number(x.close));
  if(closes.some(x=>!Number.isFinite(x)||x<=0))return null;
@@ -126,16 +127,17 @@ async function scanMinute(){
   if(remaining<15000){console.log('Pocket Option scan skipped: less than 15 seconds remain before entry.');return;}
   const selected=results.filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,2);
   const telegram=require('./telegram');
-  for(const signal of selected){
+  const deliveries=await Promise.all(selected.map(async signal=>{
    const key=signal.symbol+'|'+entryTime;
-   if(seen.has(key))continue;
+   if(seen.has(key))return null;
    const outbound={...signal,entryTime,expiryTime:entryTime+MINUTE,market:'POCKET_OPTION',signalCreatedAt:Date.now()};
    const sent=await telegram.publishPocketSignal(outbound);
-   if(sent.sent){
-    seen.set(key,Date.now());
-    pending.set(key,{...outbound,messageId:sent.messageId});
-    console.log('Pocket Option signal sent:',signal.symbol,signal.direction,'entry',new Date(entryTime).toISOString(),'leadMs',entryTime-Date.now());
-   }
+   return sent.sent?{key,outbound,sent}:null;
+  }));
+  for(const item of deliveries.filter(Boolean)){
+   seen.set(item.key,Date.now());
+   pending.set(item.key,{...item.outbound,messageId:item.sent.messageId});
+   console.log('Pocket Option signal sent:',item.outbound.symbol,item.outbound.direction,'entry',new Date(entryTime).toISOString(),'leadMs',entryTime-Date.now());
   }
   for(const [key,at] of seen)if(Date.now()-at>6*60*60*1000)seen.delete(key);
  }finally{running=false;}
