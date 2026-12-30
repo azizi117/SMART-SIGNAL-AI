@@ -92,7 +92,18 @@ app.get('/api/telegram/status',(req,res)=>res.json(telegram.status()));
 app.get('/api/pocket-option/status',(req,res)=>res.json(pocketOption.status()));
 app.post('/api/telegram/toggle',(req,res)=>{try{res.json(telegram.setEnabled(req.body?.enabled));}catch(e){res.status(400).json({error:e.message||'تغییر وضعیت تلگرام ناموفق بود.'});}});
 app.post('/api/telegram/test',async(req,res)=>{try{const result=await telegram.sendTest();res.json(result);}catch(e){res.status(502).json({error:e.message||'ارسال پیام آزمایشی تلگرام ناموفق بود.'});}});
-app.get('/api/health',(req,res)=>res.json({ok:true,service:'SMART SIGNAL AI',mode:'PAPER_ONLY',storage:'supabase-postgres',uptimeSeconds:Math.floor(process.uptime()),pocketOption:pocketOption.status(),time:new Date().toISOString()}));
+app.get('/api/health',(req,res)=>{
+ const now=Date.now();
+ res.status(200).json({ok:true,service:'SMART SIGNAL AI',mode:'PAPER_ONLY',storage:'supabase-postgres',
+  uptimeSeconds:Math.floor(process.uptime()),telegram:telegram.status(),pocketOption:pocketOption.status(),
+  watchdog:{active:true,lastAutomaticScanAt:runtimeHealth.lastAutoScanAttemptAt?new Date(runtimeHealth.lastAutoScanAttemptAt).toISOString():null,
+   lastAutomaticScanCompletedAt:runtimeHealth.lastAutoScanCompletedAt?new Date(runtimeHealth.lastAutoScanCompletedAt).toISOString():null,
+   lastResultCheckAt:runtimeHealth.lastResultCheckAt?new Date(runtimeHealth.lastResultCheckAt).toISOString():null,
+   lastError:runtimeHealth.lastError||null,
+   resultCheckRunning,scanStarting:autoScanStarting,
+   scanHeartbeatAgeSeconds:runtimeHealth.lastAutoScanAttemptAt?Math.floor((now-runtimeHealth.lastAutoScanAttemptAt)/1000):null}},
+  time:new Date().toISOString()});
+});
 app.get('/api/market/:symbol',async(req,res)=>{try{res.json(await market(req.params.symbol.toUpperCase(),req.query.interval||'10m',200,req.query.marketType||'spot'));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'دریافت داده بازار ناموفق بود'});}});
 app.get('/api/analyze/:symbol',async(req,res)=>{try{const data=await market(req.params.symbol.toUpperCase(),req.query.interval||'1h',200,req.query.marketType||'spot');res.json(analyze(data));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|حداقل ۳۰ کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'تحلیل انجام نشد؛ منبع داده بازار را بررسی کنید.'});}});
 app.get('/api/pro/analyze/:symbol',async(req,res)=>{try{
@@ -141,6 +152,9 @@ app.use((err,req,res,next)=>{
 });
 const port=Number(process.env.PORT)||3000;
 // Sequential automatic scheduler: never launch a second scan while one is active.
+const runtimeHealth={lastAutoScanAttemptAt:0,lastAutoScanCompletedAt:0,lastResultCheckAt:Date.now(),lastError:null,lastWatchdogActionAt:0};
+let resultCheckRunning=false;
+let watchdogRunning=false;
 const AUTO_SCAN_INTERVAL_MS=60*1000;
 const RESULT_CHECK_INTERVAL_MS=10*60*1000;
 let autoScanStarting=false;
@@ -190,13 +204,69 @@ async function runAutomaticScan(){
 }
 const autoScanWarmup=setTimeout(runAutomaticScan,20000);
 autoScanWarmup.unref?.();
-const resultCheckTimer=setInterval(async()=>{
+async function runScheduledResultChecks(){
+ if(resultCheckRunning)return;
+ resultCheckRunning=true;
+ runtimeHealth.lastResultCheckAt=Date.now();
  try{
-  const result=await telegram.checkTrackedSignals();
-  if(result.closed)console.log('Batched signal results sent:',result.closed);
-  const pocketResult=await pocketOption.checkResults();
-  if(pocketResult.closed)console.log('Pocket Option batched results sent:',pocketResult.closed);
- }catch(error){console.warn('Scheduled signal result check failed:',String(error.message||error).slice(0,160));}
-},RESULT_CHECK_INTERVAL_MS);
+  try{
+   const result=await telegram.checkTrackedSignals();
+   if(result.closed)console.log('Individual Forex/Toobit result replies sent:',result.closed);
+  }catch(error){
+   const message=String(error.message||error).slice(0,160);
+   runtimeHealth.lastError='Forex/Toobit result check: '+message;
+   console.warn('Scheduled Forex/Toobit result check failed:',message);
+   await telegram.notifyAdmin('بررسی نتیجه فارکس/توبیت ناموفق شد: '+message,'result-check-main');
+  }
+  try{
+   const pocketResult=await pocketOption.checkResults();
+   if(pocketResult.closed)console.log('Individual Pocket Option result replies sent:',pocketResult.closed);
+  }catch(error){
+   const message=String(error.message||error).slice(0,160);
+   runtimeHealth.lastError='Pocket Option result check: '+message;
+   console.warn('Scheduled Pocket Option result check failed:',message);
+   await telegram.notifyAdmin('بررسی نتیجه پاکت آپشن ناموفق شد: '+message,'result-check-pocket');
+  }
+ }finally{resultCheckRunning=false;}
+}
+const resultCheckTimer=setInterval(()=>{void runScheduledResultChecks();},RESULT_CHECK_INTERVAL_MS);
 resultCheckTimer.unref?.();
+
+const watchdogTimer=setInterval(async()=>{
+ if(watchdogRunning)return;
+ watchdogRunning=true;
+ try{
+  const now=Date.now();
+  if(!autoScanStarting&&now-runtimeHealth.lastAutoScanAttemptAt>4*60*1000){
+   runtimeHealth.lastWatchdogActionAt=now;
+   console.warn('Watchdog recovery: automatic scan scheduler heartbeat is stale.');
+   await telegram.notifyAdmin('محافظ ربات متوجه توقف زمان‌بندی اسکن شد؛ اجرای زمان‌بند دوباره آغاز می‌شود.','watchdog-scan');
+   if(autoScanTimer)clearTimeout(autoScanTimer);
+   void runAutomaticScan();
+  }
+  if(!resultCheckRunning&&now-runtimeHealth.lastResultCheckAt>RESULT_CHECK_INTERVAL_MS+2*60*1000){
+   runtimeHealth.lastWatchdogActionAt=now;
+   console.warn('Watchdog recovery: result-check heartbeat is stale.');
+   await telegram.notifyAdmin('محافظ ربات متوجه تأخیر بررسی نتایج شد؛ بررسی نتایج دوباره اجرا می‌شود.','watchdog-results');
+   void runScheduledResultChecks();
+  }
+ }catch(error){
+  console.warn('Watchdog failed:',String(error.message||error).slice(0,160));
+ }finally{watchdogRunning=false;}
+},60*1000);
+watchdogTimer.unref?.();
+
+process.on('unhandledRejection',reason=>{
+ const message=String(reason?.stack||reason?.message||reason).slice(0,500);
+ runtimeHealth.lastError='Unhandled rejection: '+message;
+ console.error('Unhandled promise rejection:',message);
+ void telegram.notifyAdmin('خطای کنترل‌نشده Promise: '+message,'unhandled-rejection');
+});
+process.on('uncaughtException',error=>{
+ const message=String(error?.stack||error?.message||error).slice(0,700);
+ runtimeHealth.lastError='Uncaught exception: '+message;
+ console.error('Uncaught exception; exiting for Render restart:',message);
+ void telegram.notifyAdmin('خطای بحرانی برنامه؛ سرویس برای راه‌اندازی مجدد امن خارج می‌شود: '+message,'uncaught-exception')
+  .finally(()=>setTimeout(()=>process.exit(1),1500).unref());
+});
 app.listen(port,()=>{console.log('SMART SIGNAL AI listening on '+port+'; sequential market scans; next scan 60 seconds after completion; batching results every 10 minutes');telegram.startControlBot();pocketOption.start();});
