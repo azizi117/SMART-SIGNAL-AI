@@ -231,8 +231,7 @@ function publishPocketSignal(signal){
  if(pocketSent.has(key))return Promise.resolve({sent:false,reason:'duplicate'});
  if(pocketSent.size>=1000)pocketSent.delete(pocketSent.keys().next().value);
  pocketSent.set(key,now);
- const task=queue.then(()=>sendText(formatPocketSignal(signal)));
- queue=task.catch(()=>{});
+ const task=sendText(formatPocketSignal(signal));
  return task.then(result=>({sent:true,...result})).catch(error=>{pocketSent.delete(key);throw error;});
 }
 async function sendReply(messageId,text){
