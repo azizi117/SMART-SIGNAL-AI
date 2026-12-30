@@ -1,53 +1,81 @@
 const {ema,sma,rsi,macd,bands,atr,supportResistance,fibonacci}=require('./indicators');
 
 function analyze(market){
- const candles=market.candles||[],c=candles.map(x=>Number(x.close)),price=c.at(-1);
- if(c.length<50||!Number.isFinite(price)||price<=0)throw new Error('برای تحلیل معتبر حداقل ۵۰ کندل لازم است');
- const fast=ema(c,9),slow=ema(c,21),strength=rsi(c),momentum=macd(c),bb=bands(c),average=sma(c,50),volatility=atr(candles),sr=supportResistance(candles),fib=fibonacci(candles);
- const last=candles.at(-1),previous=candles.slice(-21,-1);
- let points=0;const reasons=[],strategies=[];
- const vote=(name,weight,direction,reason)=>{
-  if(!direction)return;
-  points+=weight*direction;
-  strategies.push({name,direction:direction>0?'BUY':'SELL',weight});
-  reasons.push(reason);
- };
- // 1) EMA trend alignment.
- vote('EMA trend',12,fast>slow?1:fast<slow?-1:0,fast>slow?'روند EMA 9/21 صعودی است':fast<slow?'روند EMA 9/21 نزولی است':'');
- // 2) SMA50 market regime.
- vote('SMA50 regime',8,average!==null?(price>average?1:price<average?-1:0):0,average!==null?(price>average?'قیمت بالای SMA 50 است':'قیمت زیر SMA 50 است'):'');
- // 3) RSI momentum, avoiding overbought/oversold chasing.
- vote('RSI momentum',8,strength!==null?(strength>=52&&strength<=68?1:strength<=48&&strength>=32?-1:0):0,
-  strength!==null&&strength>=52&&strength<=68?'RSI مومنتوم صعودی را تأیید می‌کند':strength!==null&&strength<=48&&strength>=32?'RSI مومنتوم نزولی را تأیید می‌کند':'');
- // 4) MACD momentum.
- vote('MACD',10,momentum?.histogram>0?1:momentum?.histogram<0?-1:0,momentum?.histogram>0?'هیستوگرام MACD مثبت است':momentum?.histogram<0?'هیستوگرام MACD منفی است':'');
- // 5) Bollinger midline trend confirmation.
- vote('Bollinger midline',6,bb?(price>bb.middle?1:price<bb.middle?-1:0):0,bb?(price>bb.middle?'قیمت بالای خط میانی باند بولینگر است':'قیمت زیر خط میانی باند بولینگر است'):'');
- // 6) Last-candle body confirmation.
+ const candles=Array.isArray(market.candles)?market.candles:[];
+ const c=candles.map(x=>Number(x.close));
+ const price=c.at(-1);
+ if(candles.length<80||!Number.isFinite(price)||price<=0)throw new Error('برای استراتژی جدید حداقل ۸۰ کندل معتبر لازم است');
+ if(candles.some((x,i)=>![x.open,x.high,x.low,x.close].every(n=>Number.isFinite(Number(n))&&Number(n)>0)||Number(x.high)<Math.max(Number(x.open),Number(x.close),Number(x.low))||Number(x.low)>Math.min(Number(x.open),Number(x.close),Number(x.high))))throw new Error('داده کندل نامعتبر است');
+
+ const e9=ema(c,9),e21=ema(c,21),e50=ema(c,50),e50Prev=ema(c.slice(0,-5),50);
+ const strength=rsi(c),priorRsi=rsi(c.slice(0,-3)),momentum=macd(c),priorMacd=macd(c.slice(0,-2));
+ const bb=bands(c),volatility=atr(candles),sr=supportResistance(candles),fib=fibonacci(candles);
+ const last=candles.at(-1),prev=candles.at(-2);
  const body=Number(last.close)-Number(last.open);
  const range=Math.max(Number(last.high)-Number(last.low),Number.EPSILON);
  const bodyRatio=Math.abs(body)/range;
- vote('Candle confirmation',6,bodyRatio>=0.55?(body>0?1:-1):0,bodyRatio>=0.55?(body>0?'کندل اخیر تأیید صعودی دارد':'کندل اخیر تأیید نزولی دارد'):'');
- // 7) 20-candle breakout. The current candle is excluded from the reference range.
- if(previous.length===20){
-  const priorHigh=Math.max(...previous.map(x=>Number(x.high)));
-  const priorLow=Math.min(...previous.map(x=>Number(x.low)));
-  vote('Range breakout',8,price>priorHigh?1:price<priorLow?-1:0,price>priorHigh?'شکست سقف ۲۰ کندل اخیر':price<priorLow?'شکست کف ۲۰ کندل اخیر':'');
- }
- const score=Math.max(0,Math.min(100,Math.round(50+points)));
- const side=score>=68?'BUY':score<=32?'SELL':'WAIT';
- const agreement=strategies.filter(x=>x.direction===side).length;
- const risk=Math.max(volatility||0,price*.008,Math.abs(price-(slow||price))*.8);
- const stopLoss=side==='BUY'?price-risk:price+risk;
- const takeProfits=[1,2,3,4,5].map(n=>side==='BUY'?price+risk*n:price-risk*n);
- const riskReward=side==='WAIT'?null:takeProfits.map(x=>Number((Math.abs(x-price)/Math.abs(price-stopLoss)).toFixed(2)));
+ const closeLocation=(Number(last.close)-Number(last.low))/range;
+ const recent=candles.slice(-21,-1);
+ const priorHigh=Math.max(...recent.map(x=>Number(x.high)));
+ const priorLow=Math.min(...recent.map(x=>Number(x.low)));
+ const recentLows=candles.slice(-10,-5).map(x=>Number(x.low));
+ const latestLows=candles.slice(-5).map(x=>Number(x.low));
+ const recentHighs=candles.slice(-10,-5).map(x=>Number(x.high));
+ const latestHighs=candles.slice(-5).map(x=>Number(x.high));
+ const higherLows=Math.min(...latestLows)>Math.min(...recentLows);
+ const lowerHighs=Math.max(...latestHighs)<Math.max(...recentHighs);
+ const candleRange=range;
+ const atrRatio=volatility/price;
+ const votes=[];
+ const add=(group,name,buy,sell,detail)=>{
+  const direction=buy&&!sell?'BUY':sell&&!buy?'SELL':'NEUTRAL';
+  votes.push({group,name,direction,detail});
+ };
+ // 1–4: Trend structure.
+ add('TREND','EMA 9/21',e9>e21,e9<e21,'هم‌جهتی میانگین‌های سریع');
+ add('TREND','EMA 21/50',e21>e50,e21<e50,'جهت روند میان‌مدت');
+ add('TREND','Price vs EMA50',price>e50,price<e50,'موقعیت قیمت نسبت به روند');
+ add('TREND','EMA50 slope',e50>e50Prev,e50<e50Prev,'شیب میانگین ۵۰');
+ // 5–8: Momentum.
+ add('MOMENTUM','RSI regime',strength>=52&&strength<=68,strength<=48&&strength>=32,'مومنتوم بدون تعقیب اشباع');
+ add('MOMENTUM','RSI slope',strength>priorRsi,strength<priorRsi,'تغییر مومنتوم RSI');
+ add('MOMENTUM','MACD histogram',momentum?.histogram>0,momentum?.histogram<0,'جهت هیستوگرام MACD');
+ add('MOMENTUM','MACD expansion',momentum?.histogram>priorMacd?.histogram,momentum?.histogram<priorMacd?.histogram,'شتاب هیستوگرام MACD');
+ // 9–12: Market structure.
+ add('STRUCTURE','20-bar breakout',price>priorHigh,price<priorLow,'شکست محدوده ۲۰ کندل کامل قبلی');
+ add('STRUCTURE','Swing structure',higherLows,lowerHighs,'ساختار سقف/کف پنج کندل');
+ add('STRUCTURE','Close progression',Number(last.close)>Number(prev.close),Number(last.close)<Number(prev.close),'پیشروی قیمت نسبت به کندل قبل');
+ add('STRUCTURE','Bollinger midline',bb&&price>bb.middle,bb&&price<bb.middle,'جایگاه نسبت به میانه باند');
+ // 13–15: Volatility and tradability.
+ add('VOLATILITY','ATR available',Number.isFinite(volatility)&&volatility>0,false,'وجود دامنه واقعی معتبر');
+ add('VOLATILITY','ATR regime',atrRatio>=0.00015&&atrRatio<=0.025,atrRatio>=0.00015&&atrRatio<=0.025,'نوسان در محدوده قابل‌معامله');
+ add('VOLATILITY','No oversized candle',candleRange<=volatility*2.5,candleRange<=volatility*2.5,'جلوگیری از ورود پس از کندل جهشی');
+ // 16–18: Candle confirmation.
+ add('PRICE_ACTION','Candle body direction',body>0,body<0,'جهت بدنه کندل');
+ add('PRICE_ACTION','Body strength',body>0&&bodyRatio>=0.55,body<0&&bodyRatio>=0.55,'قدرت بدنه کندل');
+ add('PRICE_ACTION','Close location',closeLocation>=0.7,closeLocation<=0.3,'محل بسته‌شدن در دامنه کندل');
+
+ const buyVotes=votes.filter(x=>x.direction==='BUY').length;
+ const sellVotes=votes.filter(x=>x.direction==='SELL').length;
+ const groups=new Set(votes.filter(x=>x.direction!=='NEUTRAL').map(x=>x.group));
+ const side=buyVotes>=18&&groups.size>=5?'BUY':sellVotes>=18&&groups.size>=5?'SELL':'WAIT';
+ const aligned=side==='BUY'?buyVotes:side==='SELL'?sellVotes:Math.max(buyVotes,sellVotes);
+ const score=Math.round(50+(buyVotes-sellVotes)/36*50);
+ const confidence=side==='SELL'?100-score:score;
+ const risk=Math.max(volatility*1.5,price*0.0005);
+ const stopLoss=side==='BUY'?price-risk:side==='SELL'?price+risk:null;
+ const takeProfits=side==='WAIT'?[]:[2,3,4].map(n=>side==='BUY'?price+risk*n:price-risk*n);
  const nearestLevel=side==='BUY'?sr?.resistance:sr?.support;
- const roomToLevel=Number.isFinite(nearestLevel)?Math.abs(nearestLevel-price):null;
- return {symbol:market.symbol,provider:market.provider,interval:market.interval||'1h',price,side,score,confidence:side==='SELL'?100-score:score,
-  agreementCount:agreement,strategyCount:strategies.length,strategies,entry:price,stopLoss,takeProfits,riskReward,
-  rsi:strength,ema9:fast,ema21:slow,sma50:average,macd:momentum,bollinger:bb,atr:volatility,
-  supportResistance:sr,fibonacci:fib,nearestSupportResistance:nearestLevel??null,roomToNearestLevel:roomToLevel,
-  reasons,createdAt:new Date().toISOString(),mode:'MULTI_STRATEGY_RULE_BASED_PAPER_ONLY',
-  notice:'امتیاز هم‌جهتی استراتژی‌ها احتمال برد نیست؛ بک‌تست محدود به داده تاریخی موجود است و سود یا نرخ برد آینده را تضمین نمی‌کند.'};
+ return {
+  symbol:market.symbol,provider:market.provider,interval:market.interval||'10m',price,side,score,confidence,
+  agreementCount:aligned,strategyCount:votes.length,confirmationCount:aligned,confirmationRequired:18,
+  confirmationGroups:groups.size,strategies:votes.map(x=>({name:x.name,group:x.group,direction:x.direction})),
+  entry:price,stopLoss,takeProfits,riskReward:side==='WAIT'?[]:[2,3,4],
+  rsi:strength,ema9:e9,ema21:e21,sma50:e50,macd:momentum,bollinger:bb,atr:volatility,
+  supportResistance:sr,fibonacci:fib,nearestSupportResistance:nearestLevel??null,
+  reasons:votes.filter(x=>x.direction===side).map(x=>x.detail),
+  mode:'STRICT_18_CONFIRMATION_PAPER_ONLY',
+  notice:'فقط ۱۸ تأیید هم‌جهت از ۵ گروه مجاز به تولید سیگنال است. امتیاز، احتمال برد نیست و نتیجه آینده را تضمین نمی‌کند.'
+ };
 }
 module.exports={analyze};
