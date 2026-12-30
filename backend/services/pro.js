@@ -10,7 +10,7 @@ async function analyzeMulti(symbol,marketType='spot'){
  const higher=analyze(higherData);
  const aligned=base.side!=='WAIT'&&base.side===higher.side;
  const side=aligned?base.side:'WAIT';
- const confidence=aligned?(side==='SELL'?100-base.score:base.score):0;
+ const confidence=aligned?Number(base.confidence??base.score):0;
  return {
   ...base,symbol,marketType,side,consensus:confidence,confidence,
   interval:'10m',frames:[{interval:'10m',side:base.side,score:base.score,weight:1},{interval:'1h',side:higher.side,score:higher.score,weight:1}],
