@@ -13,7 +13,7 @@ async function analyzeMulti(symbol,marketType='spot'){
  const side=weighted>=0.35?'BUY':weighted<=-0.35?'SELL':'WAIT';
  const consensus=Math.round(Math.abs(weighted)*100);
  const base=frames.find(f=>f.interval==='1h');
- const aligned=frames.filter(f=>direction(f)===direction(side)&&side!=='WAIT').length;
+ const sideValue=side==='BUY'?1:side==='SELL'?-1:0;\n const aligned=frames.filter(f=>direction(f)===sideValue&&side!=='WAIT').length;
  const reasons=[
   'هم‌جهتی تایم‌فریم‌ها: '+aligned+' از 3',
   ...frames.map(f=>f.interval+' · '+f.side+' · امتیاز '+f.score)
