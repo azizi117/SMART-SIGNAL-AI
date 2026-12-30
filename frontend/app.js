@@ -136,7 +136,9 @@ async function calculateRisk(){
  }catch(e){box.textContent=e.message}
  finally{button.disabled=false}
 }
-\n$('proAnalyze').addEventListener('click',runProAnalysis);$('runBacktest').addEventListener('click',runBacktest);$('calcRisk').addEventListener('click',calculateRisk);\n$('access-login').addEventListener('click',authAction);$('auth-code').addEventListener('keydown',e=>{if(e.key==='Enter')authAction()});
+
+$('proAnalyze').addEventListener('click',runProAnalysis);$('runBacktest').addEventListener('click',runBacktest);$('calcRisk').addEventListener('click',calculateRisk);
+$('access-login').addEventListener('click',authAction);$('auth-code').addEventListener('keydown',e=>{if(e.key==='Enter')authAction()});
 $('sign-out').addEventListener('click',async()=>{try{await api('/access/logout',{method:'POST'})}finally{isAuthenticated=false;renderAuth();setAuthMessage('از پنل خارج شدید.')}});
 $('scan').addEventListener('click',scan);$('marketScan').addEventListener('click',scanMarkets);$('refresh').addEventListener('click',()=>{health();scan();history()});$('symbol').addEventListener('keydown',e=>{if(e.key==='Enter')scan()});$('paper-open').addEventListener('click',async()=>{if(!latest||latest.side==='WAIT'||!isAuthenticated)return;const b=$('paper-open');b.disabled=true;try{await api('/paper',{method:'POST',body:JSON.stringify({symbol:latest.symbol,side:latest.side,entry:latest.entry,stopLoss:latest.stopLoss,takeProfits:latest.takeProfits})});await history();b.textContent='معامله ذخیره شد'}catch(e){$('notice').textContent='ثبت معامله ناموفق بود: '+(e.message||'خطای ذخیره‌سازی');b.disabled=false}});
 async function health(){try{const h=await api('/health');setStatus('API متصل · '+h.mode+' · '+h.storage,true)}catch{setStatus('API در دسترس نیست')}}
