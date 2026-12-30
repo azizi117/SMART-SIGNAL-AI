@@ -1,4 +1,8 @@
-const test=require('node:test');const assert=require('node:assert/strict');const {ema,rsi}=require('../engine/indicators');const {analyze}=require('../engine/analyzer');
+const test=require('node:test');const assert=require('node:assert/strict');const {ema,sma,rsi,macd,atr,supportResistance,fibonacci}=require('../engine/indicators');const {analyze}=require('../engine/analyzer');
 test('EMA returns null for insufficient history',()=>assert.equal(ema([1,2],3),null));
+test('SMA returns null for insufficient history',()=>assert.equal(sma([1,2],3),null));
 test('RSI returns null for insufficient history',()=>assert.equal(rsi([1,2],14),null));
-test('analysis returns five take profit levels',()=>{const candles=Array.from({length:60},(_,i)=>({close:100+i*.4}));const a=analyze({symbol:'BTCUSDT',provider:'test',candles});assert.equal(a.takeProfits.length,5);assert.ok(['BUY','SELL','WAIT'].includes(a.side));});
+test('MACD exposes line, signal and histogram',()=>{const m=macd(Array.from({length:80},(_,i)=>100+i));assert.ok(Number.isFinite(m.line));assert.ok(Number.isFinite(m.signal));assert.ok(Number.isFinite(m.histogram));});
+test('ATR, support/resistance and Fibonacci calculate from candles',()=>{const candles=Array.from({length:70},(_,i)=>({open:100+i,high:102+i,low:99+i,close:101+i,volume:10}));assert.ok(atr(candles)>0);assert.ok(supportResistance(candles).resistance>supportResistance(candles).support);assert.equal(Object.keys(fibonacci(candles).levels).length,5);});
+test('analysis returns five targets and risk metrics',()=>{const candles=Array.from({length:80},(_,i)=>({open:100+i*.4,high:101+i*.4,low:99+i*.4,close:100+i*.4,volume:100}));const a=analyze({symbol:'BTCUSDT',provider:'test',candles});assert.equal(a.takeProfits.length,5);assert.ok(['BUY','SELL','WAIT'].includes(a.side));assert.ok(a.atr>0);assert.ok(a.supportResistance);if(a.side!=='WAIT'){assert.equal(a.riskReward.length,5);assert.ok(a.side==='BUY'?a.stopLoss<a.entry:a.stopLoss>a.entry);}});
+test('analysis rejects insufficient candle history',()=>assert.throws(()=>analyze({symbol:'BTCUSDT',candles:[{close:1}]})));
