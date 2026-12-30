@@ -1,1 +1,55 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090d12"><title>SMART SIGNAL AI</title><link rel="stylesheet" href="/style.css"></head><body><div class="shell"><header><div><small>SMART SIGNAL AI</small><h1>داشبورد هوشمند بازار</h1><p>تحلیل بازار و معاملات آزمایشی</p></div><span id="api" class="pill">در حال اتصال…</span></header><section class="controls"><input id="symbol" value="BTCUSDT" aria-label="نماد"><button id="scan">تحلیل نماد</button><button class="secondary" id="marketScan">اسکن بازار</button><button class="secondary" id="refresh">به‌روزرسانی</button></section><section class="grid"><article class="card"><small>قیمت آخر</small><strong id="price">—</strong></article><article class="card"><small>جهت تحلیل</small><strong id="side">—</strong></article><article class="card"><small>امتیاز الگوریتمی</small><strong id="score">—</strong></article><article class="card"><small>RSI</small><strong id="rsi">—</strong></article></section><section class="card"><div class="section-head"><h2>نتیجه تحلیل</h2><span id="time">—</span></div><div id="levels" class="levels">برای دریافت تحلیل، نماد را وارد کنید.</div><ul id="reasons"></ul><p class="muted" id="notice">فقط Paper Trading؛ هیچ سفارش واقعی ارسال نمی‌شود.</p><button id="paper" disabled>ثبت معامله آزمایشی</button></section><section class="card"><h2>نتایج اسکن بازار (بایننس اسپات)</h2><p class="muted">۱۰ جفت‌ارز USDT با بیشترین حجم ۲۴ ساعته؛ تحلیل تایم‌فریم یک‌ساعته.</p><div id="scanResults">برای شروع، «اسکن بازار» را بزنید.</div></section><section class="card"><h2>تاریخچه Paper Trading</h2><div id="trades">هنوز معامله‌ای ثبت نشده است.</div></section><footer>داده عمومی بازار · استراتژی rule-based · بدون تضمین سود</footer></div><script src="/app.js"></script></body></html>
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08090b"><meta name="description" content="SMART SIGNAL AI — پلتفرم تحلیل هوشمند بازار رمزارز">
+<title>SMART SIGNAL AI | داشبورد معاملاتی</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar">
+ <a class="brand" href="#"><span class="brand-mark">S</span><span><b>SMART SIGNAL</b><small>ARTIFICIAL INTELLIGENCE</small></span></a>
+ <div class="side-label">منوی اصلی</div>
+ <nav class="nav">
+  <a class="active" href="#dashboard">▦ <span>داشبورد</span></a>
+  <a href="#analysis">⌁ <span>تحلیل و سیگنال</span></a>
+  <a href="#scanner">◫ <span>اسکن بازار</span></a>
+  <a href="#paper">◷ <span>معاملات آزمایشی</span></a>
+  <a href="#method">✧ <span>روش تحلیل</span></a>
+ </nav>
+ <div class="side-bottom"><span class="live-dot"></span><span>نسخه آزمایشی فعال</span><small>SMART SIGNAL AI v1.0</small></div>
+</aside>
+<main class="main">
+ <header class="topbar"><div><div class="eyebrow">INTELLIGENT MARKET TERMINAL</div><h1>داشبورد بازار</h1><p>تحلیل داده‌محور بازار رمزارز و مدیریت معاملات آزمایشی</p></div><div class="top-status"><i class="status-dot"></i><span id="api">در حال اتصال به سرویس…</span></div></header>
+ <section id="dashboard" class="stats-grid">
+  <article class="stat-card"><span>قیمت دارایی انتخابی</span><strong id="price">—</strong><small>USDT · Binance Spot</small></article>
+  <article class="stat-card"><span>جهت آخرین تحلیل</span><strong id="side" class="gold">—</strong><small>خروجی موتور قانون‌محور</small></article>
+  <article class="stat-card"><span>امتیاز تحلیل</span><strong id="score">—</strong><small>از ۱۰۰ امتیاز</small></article>
+  <article class="stat-card"><span>شاخص قدرت نسبی RSI</span><strong id="rsi">—</strong><small>تایم‌فریم یک‌ساعته</small></article>
+ </section>
+ <section id="analysis" class="panel analysis-panel">
+  <div class="panel-heading"><div><span class="eyebrow">AI MARKET ANALYSIS</span><h2>تحلیل و سیگنال معاملاتی</h2></div><span class="tag">PAPER ONLY</span></div>
+  <div class="toolbar"><label class="symbol-input"><span>نماد معاملاتی</span><input id="symbol" value="BTCUSDT" autocomplete="off" spellcheck="false"></label><label class="symbol-input interval"><span>تایم‌فریم</span><select id="interval"><option value="5m">۵ دقیقه</option><option value="15m">۱۵ دقیقه</option><option value="1h" selected>۱ ساعت</option><option value="4h">۴ ساعت</option><option value="1d">روزانه</option></select></label><button id="scan" class="primary">تحلیل نماد <span>↗</span></button><button id="refresh" class="ghost">به‌روزرسانی</button></div>
+  <div class="signal-summary"><div><small>نتیجه تحلیل</small><strong id="signal-title">در انتظار داده بازار</strong><p id="signal-description">نماد را تحلیل کنید تا جزئیات و سطوح محاسبه‌شده نمایش داده شوند.</p></div><div class="signal-score"><span>امتیاز</span><b id="signal-score">—</b></div></div>
+  <div id="levels" class="levels-grid"><div><small>قیمت ورود</small><b>—</b></div><div><small>حد ضرر</small><b>—</b></div><div><small>هدف اول</small><b>—</b></div><div><small>هدف دوم</small><b>—</b></div><div><small>هدف سوم</small><b>—</b></div><div><small>هدف چهارم</small><b>—</b></div><div><small>هدف پنجم</small><b>—</b></div><div><small>ریسک به بازده</small><b>—</b></div></div>
+  <div class="reason-box"><b>دلایل تحلیل</b><ul id="reasons"><li>پس از تحلیل، دلایل سیگنال اینجا نمایش داده می‌شود.</li></ul></div>
+  <div class="panel-foot"><span id="time">زمان تحلیل: —</span><button id="paper-open" class="primary" disabled>ثبت در معاملات آزمایشی</button></div>
+  <p id="notice" class="notice">این نسخه فقط برای Paper Trading است و هیچ سفارش واقعی به صرافی ارسال نمی‌کند.</p>
+ </section>
+ <section id="scanner" class="panel">
+  <div class="panel-heading"><div><span class="eyebrow">MARKET SCANNER</span><h2>اسکن هوشمند بازار</h2><p>جفت‌ارزهای USDT بر اساس حجم معاملات ۲۴ ساعته</p></div><button id="marketScan" class="primary">شروع اسکن</button></div>
+  <div class="table-wrap"><div class="table-head"><span>نماد</span><span>جهت</span><span>امتیاز</span><span>تغییر ۲۴ ساعته</span></div><div id="scanResults" class="table-body"><div class="empty">برای دریافت فهرست بازار، اسکن را اجرا کنید.</div></div></div>
+ </section>
+ <section id="paper" class="panel">
+  <div class="panel-heading"><div><span class="eyebrow">PAPER PORTFOLIO</span><h2>تاریخچه معاملات آزمایشی</h2><p>معاملات ذخیره‌شده در حافظه موقت سرور</p></div><span class="tag">NO REAL ORDERS</span></div>
+  <div id="trades" class="empty">هنوز معامله‌ای ثبت نشده است.</div>
+ </section>
+ <section id="method" class="panel method-panel"><span class="eyebrow">ENGINE TRANSPARENCY</span><h2>درباره موتور تحلیل</h2><p>نسخه فعلی از قوانین و اندیکاتورهای تکنیکال مانند EMA، SMA، RSI، MACD، Bollinger Bands، ATR، حمایت و مقاومت و فیبوناچی استفاده می‌کند. این موتور مدل هوش مصنوعی آموزش‌دیده نیست و خروجی آن پیش‌بینی قطعی بازار محسوب نمی‌شود.</p><div class="method-tags"><span>EMA / SMA</span><span>RSI</span><span>MACD</span><span>Bollinger</span><span>ATR</span><span>Fibonacci</span><span>Support / Resistance</span></div></section>
+ <footer><b>SMART SIGNAL AI</b><span>ANALYZE SMARTER. SIGNAL WITH DISCIPLINE.</span><small>داده عمومی Binance Spot · فقط معاملات آزمایشی · بدون تضمین سود</small></footer>
+</main>
+</div>
+<script src="/app.js"></script>
+</body></html>
