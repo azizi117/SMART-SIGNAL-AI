@@ -27,6 +27,8 @@ function formatSignal(s){
   'حد ضرر: <code>'+escapeHtml(s.stopLoss)+'</code>',
   ...(Array.isArray(s.takeProfits)?s.takeProfits.map((x,i)=>'هدف '+(i+1)+': <code>'+escapeHtml(x)+'</code>'):[]),
   'RSI: '+(Number.isFinite(Number(s.rsi))?Number(s.rsi).toFixed(2):'—'),
+  ...(s.ai?.probabilityUp!==undefined?['احتمال رشد مدل: '+Number(s.ai.probabilityUp).toFixed(2)+'%']:[]),
+  ...(s.ai?.quality?.balancedAccuracy!==undefined?['دقت متوازن اعتبارسنجی: '+(Number(s.ai.quality.balancedAccuracy)*100).toFixed(1)+'%']:[]),
   '',
   '⚠️ فقط سیگنال آزمایشی؛ بدون اجرای سفارش. سود تضمین‌شده نیست.',
   'زمان: '+new Date().toISOString()
