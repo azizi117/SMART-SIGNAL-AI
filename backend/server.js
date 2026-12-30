@@ -231,19 +231,34 @@ async function runScheduledResultChecks(){
    console.warn('Scheduled Forex/Toobit result check failed:',message);
    await telegram.notifyAdmin('بررسی نتیجه فارکس/توبیت ناموفق شد: '+message,'result-check-main');
   }
-  try{
-   const pocketResult=await pocketOption.checkResults();
-   if(pocketResult.closed)console.log('Individual Pocket Option result replies sent:',pocketResult.closed);
-  }catch(error){
-   const message=String(error.message||error).slice(0,160);
-   runtimeHealth.lastError='Pocket Option result check: '+message;
-   console.warn('Scheduled Pocket Option result check failed:',message);
-   await telegram.notifyAdmin('بررسی نتیجه پاکت آپشن ناموفق شد: '+message,'result-check-pocket');
-  }
  }finally{resultCheckRunning=false;}
 }
 const resultCheckTimer=setInterval(()=>{void runScheduledResultChecks();},RESULT_CHECK_INTERVAL_MS);
 resultCheckTimer.unref?.();
+
+// Pocket Option has a 60-second expiry: check its due outcomes independently
+// instead of waiting for the Forex/Toobit 10-minute result batch.
+let pocketResultCheckRunning=false;
+const POCKET_RESULT_CHECK_INTERVAL_MS=5000;
+async function runPocketResultChecks(){
+ if(pocketResultCheckRunning)return;
+ pocketResultCheckRunning=true;
+ try{
+  const result=await pocketOption.checkResults();
+  if(result.closed)console.log('Individual Pocket Option 1m result replies sent:',result.closed);
+ }catch(error){
+  const message=String(error.message||error).slice(0,160);
+  runtimeHealth.lastError='Pocket Option result check: '+message;
+  console.warn('Pocket Option 1m result check failed:',message);
+  await telegram.notifyAdmin('بررسی نتیجه یک‌دقیقه‌ای پاکت آپشن ناموفق شد: '+message,'result-check-pocket');
+ }finally{
+  pocketResultCheckRunning=false;
+ }
+}
+const pocketResultCheckTimer=setInterval(()=>{void runPocketResultChecks();},POCKET_RESULT_CHECK_INTERVAL_MS);
+pocketResultCheckTimer.unref?.();
+const pocketResultWarmup=setTimeout(()=>{void runPocketResultChecks();},3000);
+pocketResultWarmup.unref?.();
 
 const watchdogTimer=setInterval(async()=>{
  if(watchdogRunning)return;
