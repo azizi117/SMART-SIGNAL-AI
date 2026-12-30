@@ -4,7 +4,7 @@ const helmet=require('helmet');
 const path=require('path');
 const crypto=require('crypto');
 const {market}=require('./services/market');
-const {scanMarkets}=require('./services/scanner');
+const {startScan,getScanJob}=require('./services/scanner');
 const {analyze}=require('../engine/analyzer');
 const app=express();
 app.set('trust proxy',1);
@@ -46,6 +46,26 @@ function cookieValue(req,name){
 function safeEqual(a,b){const aa=Buffer.from(String(a)),bb=Buffer.from(String(b));return aa.length===bb.length&&aa.length>0&&crypto.timingSafeEqual(aa,bb);}
 function signExpiry(exp){return crypto.createHmac('sha256',process.env.PERSONAL_SESSION_SECRET||'').update(String(exp)).digest('hex');}
 function validSession(req){if(!process.env.PERSONAL_SESSION_SECRET)return false;const parts=cookieValue(req,ACCESS_COOKIE).split('.');if(parts.length!==2)return false;const exp=Number(parts[0]);return Number.isSafeInteger(exp)&&exp>Date.now()&&safeEqual(parts[1],signExpiry(exp));}
+
+async function personalTradesRpc(payload){
+ const base=process.env.SUPABASE_URL,key=process.env.SUPABASE_PUBLISHABLE_KEY,secret=process.env.PAPER_TRADES_API_SECRET;
+ if(!base||!key||!secret)throw new Error('ذخیره‌سازی دیتابیس هنوز پیکربندی نشده است.');
+ const payloadJson=JSON.stringify(payload);
+ const signature=crypto.createHmac('sha256',secret).update(payloadJson).digest('hex');
+ const response=await fetch(base.replace(/\\/$/,'')+'/rest/v1/rpc/personal_trades_api',{
+  method:'POST',headers:{apikey:key,'content-type':'application/json'},
+  body:JSON.stringify({payload_json:payloadJson,signature}),signal:AbortSignal.timeout(12000)
+ });
+ const data=await response.json().catch(()=>null);
+ if(!response.ok||!data)throw new Error('عملیات دیتابیس ناموفق بود؛ تنظیمات اتصال را بررسی کنید.');
+ return data;
+}
+function serializeTrade(t){
+ return {id:t.id,symbol:t.symbol,side:t.side,entry:Number(t.entry),stopLoss:Number(t.stop_loss),
+  takeProfits:Array.isArray(t.take_profits)?t.take_profits.map(Number):[],status:t.status,
+  exitPrice:t.exit_price==null?null:Number(t.exit_price),pnlPct:t.pnl_pct==null?null:Number(t.pnl_pct),
+  createdAt:t.created_at,closedAt:t.closed_at};
+}
 const loginAttempts=new Map();
 app.post('/api/access/login',(req,res)=>{
  const ip=req.ip||'unknown',now=Date.now(),attempt=loginAttempts.get(ip);
@@ -68,9 +88,26 @@ app.use('/api',(req,res,next)=>{
 app.get('/api/health',(req,res)=>res.json({ok:true,service:'SMART SIGNAL AI',mode:'PAPER_ONLY',storage:'browser-local',uptimeSeconds:Math.floor(process.uptime()),time:new Date().toISOString()}));
 app.get('/api/market/:symbol',async(req,res)=>{try{res.json(await market(req.params.symbol.toUpperCase(),req.query.interval||'1h',200,req.query.marketType||'spot'));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'دریافت داده بازار ناموفق بود'});}});
 app.get('/api/analyze/:symbol',async(req,res)=>{try{const data=await market(req.params.symbol.toUpperCase(),req.query.interval||'1h',200,req.query.marketType||'spot');res.json(analyze(data));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|حداقل ۳۰ کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'تحلیل انجام نشد؛ منبع داده بازار را بررسی کنید.'});}});
-app.get('/api/scan',async(req,res)=>{try{res.json(await scanMarkets(req.query.marketType||'both'));}catch(e){res.status(502).json({error:'اسکن بازار ناموفق بود؛ منبع داده بازار را بررسی کنید.'});}});
-// Legacy in-memory trade endpoints are intentionally disabled. Trades use Supabase Auth + RLS in the browser.
-app.all('/api/paper*',(req,res)=>res.status(410).json({error:'ذخیره معاملات به حساب کاربری منتقل شده است؛ وارد حساب شوید.'}));
+app.post('/api/scan',async(req,res)=>{try{res.status(202).json(await startScan(req.body?.marketType||'both'));}catch(e){res.status(409).json({error:e.message||'شروع اسکن بازار ناموفق بود.'});}});
+app.get('/api/scan/:jobId',(req,res)=>{const job=getScanJob(req.params.jobId);if(!job)return res.status(404).json({error:'شناسه اسکن پیدا نشد یا منقضی شده است.'});res.json(job);});
+app.get('/api/paper',async(req,res)=>{try{const data=await personalTradesRpc({action:'list'});res.json({trades:(data.trades||[]).map(serializeTrade)});}catch(e){res.status(502).json({error:e.message||'دریافت تاریخچه معاملات ناموفق بود.'});}});
+app.post('/api/paper',async(req,res)=>{try{
+ const t=req.body||{};
+ if(typeof t.symbol!=='string'||!/^[A-Z0-9-]{5,40}$/.test(t.symbol)||!['BUY','SELL'].includes(t.side)||
+    !Number.isFinite(Number(t.entry))||Number(t.entry)<=0||!Number.isFinite(Number(t.stopLoss))||Number(t.stopLoss)<=0||
+    !Array.isArray(t.takeProfits)||t.takeProfits.length!==5||t.takeProfits.some(x=>!Number.isFinite(Number(x))||Number(x)<=0))
+  return res.status(400).json({error:'اطلاعات معامله معتبر نیست.'});
+ const data=await personalTradesRpc({action:'create',symbol:t.symbol,side:t.side,entry:Number(t.entry),stopLoss:Number(t.stopLoss),takeProfits:t.takeProfits.map(Number)});
+ res.status(201).json({trade:serializeTrade(data.trade)});
+}catch(e){res.status(502).json({error:e.message||'ثبت معامله در دیتابیس ناموفق بود.'});}});
+app.patch('/api/paper/:id/close',async(req,res)=>{try{
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.id))
+  return res.status(400).json({error:'شناسه معامله معتبر نیست.'});
+ const exitPrice=Number(req.body?.exitPrice),pnlPct=Number(req.body?.pnlPct);
+ if(!Number.isFinite(exitPrice)||exitPrice<=0||!Number.isFinite(pnlPct))return res.status(400).json({error:'قیمت خروج معتبر نیست.'});
+ const data=await personalTradesRpc({action:'close',id:req.params.id,exitPrice,pnlPct});
+ res.json({trade:serializeTrade(data.trade)});
+}catch(e){res.status(502).json({error:e.message||'بستن معامله ناموفق بود.'});}});
 app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'../frontend/index.html')));
 app.use((err,req,res,next)=>{
  if(res.headersSent)return next(err);
