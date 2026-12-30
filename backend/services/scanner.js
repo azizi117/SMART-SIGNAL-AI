@@ -125,7 +125,10 @@ async function runForexJob(job){
  try{
   job.status='running';job.updatedAt=new Date().toISOString();
   const results=[];
-  const work=forex.PAIRS.flatMap(symbol=>['1m','10m'].map(interval=>({symbol,interval})));
+  const enabledIntervals=[];
+  if(telegram.marketIsEnabled('pocketoption'))enabledIntervals.push('1m');
+  if(telegram.marketIsEnabled('forex'))enabledIntervals.push('10m');
+  const work=forex.PAIRS.flatMap(symbol=>enabledIntervals.map(interval=>({symbol,interval})));
   job.total=work.length;
   let index=0;
   async function worker(){
@@ -145,10 +148,10 @@ async function runForexJob(job){
   }
   await Promise.all(Array.from({length:3},worker));
   job.results=results.sort((a,b)=>b.confidence-a.confidence);
-  const selectedSignals=['1m','10m'].flatMap(interval=>
+  const selectedSignals=enabledIntervals.flatMap(interval=>
    job.results.filter(x=>x.interval===interval&&['BUY','SELL'].includes(x.side)&&x.confidence>=75).slice(0,2)
   );
-  if(telegram.status().enabled&&telegram.marketIsEnabled('forex')){
+  if(telegram.status().enabled){
    for(const signal of selectedSignals){
     try{
      const outbound={...signal,signalCreatedAt:new Date().toISOString()};
@@ -160,7 +163,7 @@ async function runForexJob(job){
   }
   job.selectedSignals=selectedSignals.map(x=>({symbol:x.symbol,side:x.side,interval:x.interval,confidence:x.confidence}));
   job.status='completed';job.updatedAt=new Date().toISOString();
-  console.log('FOREX scan completed:',job.id,'pairs',forex.PAIRS.length,'timeframes 1m/10m','signals',selectedSignals.length);
+  console.log('FOREX scan completed:',job.id,'pairs',forex.PAIRS.length,'timeframes',enabledIntervals.join('/'),'signals',selectedSignals.length);
  }catch(error){
   job.status='failed';job.error='اسکن فارکس ناموفق شد؛ کلید و سهمیه Twelve Data را بررسی کنید.';job.updatedAt=new Date().toISOString();
   console.warn('FOREX scan failed:',String(error.message||error).slice(0,180));
