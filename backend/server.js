@@ -4,7 +4,7 @@ const helmet=require('helmet');
 const path=require('path');
 const crypto=require('crypto');
 const {market}=require('./services/market');
-const {startScan,getScanJob}=require('./services/scanner');
+const {startScan,startForexScan,getScanJob}=require('./services/scanner');
 const {analyze}=require('../engine/analyzer');
 const {analyzeMulti,backtest}=require('./services/pro');
 const telegram=require('./services/telegram');
@@ -145,8 +145,15 @@ async function runAutomaticScan(){
  if(autoScanStarting)return;
  autoScanStarting=true;
  try{
-  const job=await startScan('both');
-  console.log('Automatic market scan:',job.id,job.status,job.marketType);
+  const hourBucket=Math.floor(Date.now()/3600000);
+  const forexHour=hourBucket%2===1;
+  if(forexHour){
+   const job=await startForexScan();
+   console.log('Automatic FOREX scan:',job.id,job.status,job.marketType);
+  }else{
+   const job=await startScan('both');
+   console.log('Automatic TOOBIT scan:',job.id,job.status,job.marketType);
+  }
  }catch(error){
   console.warn('Automatic market scan could not start:',String(error.message||error).slice(0,180));
  }finally{
@@ -157,4 +164,4 @@ const autoScanWarmup=setTimeout(runAutomaticScan,20000);
 autoScanWarmup.unref?.();
 const autoScanTimer=setInterval(runAutomaticScan,AUTO_SCAN_INTERVAL_MS);
 autoScanTimer.unref?.();
-app.listen(port,()=>console.log('SMART SIGNAL AI listening on '+port+'; automatic scan every 10 minutes'));
+app.listen(port,()=>console.log('SMART SIGNAL AI listening on '+port+'; alternating TOOBIT/FOREX hourly, scanning every 10 minutes'));
