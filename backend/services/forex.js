@@ -10,7 +10,8 @@ async function market(symbol,interval='10m',limit=200){
  const url=new URL(BASE+'/time_series');
  url.searchParams.set('symbol',symbol);
  url.searchParams.set('interval','5min');
- url.searchParams.set('outputsize',String(Math.min(500,Math.max(120,Math.min(500,Math.trunc(limit)*2+10)))));
+ const requested=Math.max(100,Math.min(250,Math.trunc(limit)||200));
+ url.searchParams.set('outputsize',String(Math.min(500,requested*2+10)));
  url.searchParams.set('timezone','UTC');
  url.searchParams.set('apikey',key);
  const response=await fetch(url,{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)});
