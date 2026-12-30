@@ -225,7 +225,7 @@ async function runScheduledResultChecks(){
  runtimeHealth.lastResultCheckAt=Date.now();
  try{
   try{
-   const result=await telegram.checkTrackedSignals();
+   const result=await telegram.checkTrackedSignals('other');
    if(result.closed)console.log('Individual Forex/Futures result replies sent:',result.closed);
   }catch(error){
    const message=String(error.message||error).slice(0,160);
@@ -237,6 +237,29 @@ async function runScheduledResultChecks(){
 }
 const resultCheckTimer=setInterval(()=>{void runScheduledResultChecks();},RESULT_CHECK_INTERVAL_MS);
 resultCheckTimer.unref?.();
+
+
+// Forex 1-minute signals expire at the next completed 1m candle.
+// Check this queue frequently and independently from the 10-minute result batch.
+let forexOneMinuteResultCheckRunning=false;
+const FOREX_1M_RESULT_CHECK_INTERVAL_MS=5000;
+async function runForexOneMinuteResultChecks(){
+ if(forexOneMinuteResultCheckRunning)return;
+ forexOneMinuteResultCheckRunning=true;
+ try{
+  const result=await telegram.checkTrackedSignals('1m');
+  if(result.closed)console.log('Individual Forex 1m result replies sent:',result.closed);
+ }catch(error){
+  const message=String(error.message||error).slice(0,160);
+  runtimeHealth.lastError='Forex 1m result check: '+message;
+  console.warn('Forex 1m result check failed:',message);
+  await telegram.notifyAdmin('بررسی نتیجه فارکس یک‌دقیقه‌ای ناموفق شد: '+message,'result-check-forex-1m');
+ }finally{forexOneMinuteResultCheckRunning=false;}
+}
+const forexOneMinuteResultTimer=setInterval(()=>{void runForexOneMinuteResultChecks();},FOREX_1M_RESULT_CHECK_INTERVAL_MS);
+forexOneMinuteResultTimer.unref?.();
+const forexOneMinuteResultWarmup=setTimeout(()=>{void runForexOneMinuteResultChecks();},3000);
+forexOneMinuteResultWarmup.unref?.();
 
 // Pocket Option has a 60-second expiry: check its due outcomes independently
 // instead of waiting for the Forex/Toobit 10-minute result batch.
