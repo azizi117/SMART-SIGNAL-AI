@@ -16,8 +16,8 @@ async function analyzeMulti(symbol,marketType='spot'){
   interval:'10m',frames:[{interval:'10m',side:base.side,score:base.score,weight:1},{interval:'1h',side:higher.side,score:higher.score,weight:1}],
   confirmationGroups:Math.min(base.confirmationGroups||0,higher.confirmationGroups||0),
   reasons:aligned?base.reasons.concat('تأیید هم‌جهت تایم‌فریم یک‌ساعته'):['عدم تأیید هم‌جهت در تایم‌فریم ۱۰ دقیقه و یک‌ساعته'],
-  createdAt:new Date().toISOString(),mode:'DUAL_TIMEFRAME_18_CONFIRMATION_PAPER_ONLY',
-  notice:'سیگنال فقط با ۱۸ تأیید در پنج گروه و هم‌جهتی تایم‌فریم‌های ۱۰ دقیقه و یک ساعت صادر می‌شود؛ سود تضمین نیست.'
+  createdAt:new Date().toISOString(),mode:'DUAL_TIMEFRAME_FOUR_STRATEGY_PAPER_ONLY',
+  notice:'سیگنال با حداقل سه تأیید از چهار خانواده استراتژی و هم‌جهتی تایم‌فریم‌های ۱۰ دقیقه و یک ساعت صادر می‌شود؛ سود تضمین نیست.'
  };
 }
 
