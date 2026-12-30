@@ -46,7 +46,11 @@ function cookieValue(req,name){
 function safeEqual(a,b){const aa=Buffer.from(String(a)),bb=Buffer.from(String(b));return aa.length===bb.length&&aa.length>0&&crypto.timingSafeEqual(aa,bb);}
 function signExpiry(exp){return crypto.createHmac('sha256',process.env.PERSONAL_SESSION_SECRET||'').update(String(exp)).digest('hex');}
 function validSession(req){if(!process.env.PERSONAL_SESSION_SECRET)return false;const parts=cookieValue(req,ACCESS_COOKIE).split('.');if(parts.length!==2)return false;const exp=Number(parts[0]);return Number.isSafeInteger(exp)&&exp>Date.now()&&safeEqual(parts[1],signExpiry(exp));}
+const loginAttempts=new Map();
 app.post('/api/access/login',(req,res)=>{
+ const ip=req.ip||'unknown',now=Date.now(),attempt=loginAttempts.get(ip);
+ if(attempt&&now-attempt.startedAt<60000&&attempt.count>=10)return res.status(429).json({error:'تلاش‌های ورود زیاد است؛ یک دقیقه دیگر دوباره امتحان کنید.'});
+ if(!attempt||now-attempt.startedAt>=60000)loginAttempts.set(ip,{startedAt:now,count:1});else attempt.count++;
  const expected=process.env.PERSONAL_ACCESS_CODE,secret=process.env.PERSONAL_SESSION_SECRET;
  if(!expected||!secret)return res.status(503).json({error:'ورود خصوصی هنوز در سرور پیکربندی نشده است.'});
  if(!safeEqual(String(req.body?.code||''),expected))return res.status(401).json({error:'رمز ورود اشتباه است.'});
