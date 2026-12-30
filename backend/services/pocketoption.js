@@ -69,14 +69,13 @@ function rsi(values,period=7){
  let gains=0,losses=0;
  for(let i=values.length-period;i<values.length;i++){
   const change=values[i]-values[i-1];
-  if(change>0)gains+=change;else lossessafe(losses,change);
+  if(change>0)gains+=change;else losses+=Math.abs(change);
  }
  const avgGain=gains/period,avgLoss=losses/period;
  if(avgLoss===0)return 100;
  const rs=avgGain/avgLoss;
  return 100-(100/(1+rs));
 }
-function lossessafe(current,change){return current+Math.abs(change);}
 function analyze(candles,symbol){
  const bars=candles.filter(x=>x.complete===true).sort((a,b)=>a.time-b.time);
  if(bars.length<30) return null;
