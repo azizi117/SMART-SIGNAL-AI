@@ -28,3 +28,7 @@
 @media(max-width:760px){.auth-form{grid-template-columns:1fr}.auth-actions{display:grid;grid-template-columns:1fr 1fr}.auth-user{align-items:flex-start}}
 
 /* Restore responsive dashboard base styles while preserving account and portfolio additions. */
+
+/* Email confirmation recovery action */
+@media(min-width:761px){.auth-actions{flex-wrap:wrap}.auth-actions button{white-space:nowrap}}
+@media(max-width:760px){.auth-actions{grid-template-columns:1fr 1fr}.auth-actions button:nth-child(3){grid-column:1/-1}}
