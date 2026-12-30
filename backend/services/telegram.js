@@ -59,6 +59,11 @@ function price(value){
 function faNumber(value){
  return new Intl.NumberFormat('fa-IR-u-nu-arabext',{maximumFractionDigits:1}).format(Number(value)||0);
 }
+function signedPercent(value){
+ const n=Number(value)||0;
+ const sign=n>0?'+':n<0?'−':'';
+ return sign+new Intl.NumberFormat('fa-IR-u-nu-arabext',{minimumFractionDigits:2,maximumFractionDigits:4}).format(Math.abs(n))+'٪';
+}
 function formatSignal(s){
  const buy=s.side==='BUY';
  const probability=s.ai?.probabilityUp;
@@ -307,15 +312,22 @@ async function checkTrackedSignals(intervalFilter='all'){
   for(const item of outcomes){
    const {id,s,outcome,exitPrice,exitTime,pnlPct}=item;
    const isForexOneMinute=(s.marketType==='forex'||s.assetClass==='FOREX')&&s.interval==='1m';
-   const label=outcome==='WIN'?'🏆 <b>نتیجه معامله: سود | WIN</b>':outcome==='DRAW'?'➖ <b>نتیجه معامله: مساوی | DRAW</b>':'🛑 <b>نتیجه معامله: ضرر | LOSS</b>';
+   const label=outcome==='WIN'?'🏆 <b>نتیجه معامله | سود</b>':outcome==='DRAW'?'➖ <b>نتیجه معامله | مساوی</b>':'🛑 <b>نتیجه معامله | ضرر</b>';
    const reply=[
+    '🤖 <b>SMART SIGNAL AI</b>',
+    '',
     label,
-    '💎 <b>'+escapeHtml(s.symbol)+'</b> · '+(s.side==='BUY'?'🟢 BUY':'🔴 SELL'),
-    '🎯 ورود: <code>'+price(s.entry)+'</code>  |  خروج: <code>'+price(exitPrice)+'</code>',
-    '📈 تغییر قیمت: <b>'+faNumber(pnlPct)+'٪</b>',
-    '🕰️ زمان نتیجه: <code>'+iranTime(exitTime)+'</code>',
-    isForexOneMinute?'⚠️ نتیجه بر اساس بسته‌شدن اولین کندل کامل یک‌دقیقه‌ای پس از سیگنال محاسبه شده است؛ کارمزد و لغزش لحاظ نشده است.':'⚠️ نتیجه بر اساس لمس قیمت در کندل '+escapeHtml(s.interval||'10m')+' محاسبه شده است؛ کارمزد و لغزش لحاظ نشده است.'
-   ].join('\n');
+    '💎 <b>'+escapeHtml(s.symbol)+'</b>  ·  '+(s.side==='BUY'?'🟢 <b>BUY | خرید</b>':'🔴 <b>SELL | فروش</b>'),
+    '━━━━━━━━━━━━━━',
+    '📥 قیمت ورود: <code>'+price(s.entry)+'</code>',
+    '📤 قیمت خروج: <code>'+price(exitPrice)+'</code>',
+    '📊 تغییر معامله: <b>'+signedPercent(pnlPct)+'</b>',
+    '━━━━━━━━━━━━━━',
+    '🕰️ زمان ثبت نتیجه: <code>'+iranTime(exitTime)+'</code>',
+    '',
+    isForexOneMinute?'⏱️ مبنای نتیجه: بسته‌شدن اولین کندل کامل یک‌دقیقه‌ای پس از سیگنال.':'⏱️ مبنای نتیجه: لمس حد سود یا حد ضرر در کندل '+escapeHtml(s.interval||'10m')+'.',
+    'ℹ️ کارمزد و لغزش قیمت محاسبه نشده است.'
+   ].join('\\n');
    try{
     await sendReply(s.messageId,reply);
     pending.delete(id);
