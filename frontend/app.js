@@ -85,7 +85,7 @@ async function history(){
  }catch(e){box.textContent='بارگذاری تاریخچه معاملات ناموفق بود: '+(e.message||'خطای دیتابیس')}
 }
 function setAuthMessage(message,isError=false){$('auth-message').textContent=message;$('auth-message').classList.toggle('error-text',isError)}
-function renderAuth(){document.body.classList.toggle('authenticated',isAuthenticated);$('auth-form').hidden=isAuthenticated;$('auth-user').hidden=!isAuthenticated;$('auth-state').textContent=isAuthenticated?'شخصی و امن':'قفل';$('auth-state').classList.toggle('auth-on',isAuthenticated);$('paper-open').disabled=!latest||latest.side==='WAIT'||!isAuthenticated;if(isAuthenticated)setAuthMessage('ورود موفق؛ این فضای شخصی روی همین مرورگر فعال است.');history()}
+function renderAuth(){document.body.classList.toggle('authenticated',isAuthenticated);$('auth-form').hidden=isAuthenticated;$('auth-user').hidden=!isAuthenticated;$('auth-state').textContent=isAuthenticated?'شخصی و امن':'قفل';$('auth-state').classList.toggle('auth-on',isAuthenticated);$('paper-open').disabled=!latest||latest.side==='WAIT'||!isAuthenticated;if(isAuthenticated){setAuthMessage('ورود موفق؛ این فضای شخصی روی همین مرورگر فعال است.');refreshTelegram()}history()}
 async function authAction(){const code=$('auth-code').value;if(!code){setAuthMessage('رمز ورود را وارد کنید.',true);return}const button=$('access-login');button.disabled=true;button.textContent='در حال بررسی…';try{await api('/access/login',{method:'POST',body:JSON.stringify({code})});isAuthenticated=true;$('auth-code').value='';renderAuth();setAuthMessage('ورود موفق بود.');await scan()}catch(e){setAuthMessage(e.message||'ورود ناموفق بود.',true)}finally{button.disabled=false;button.textContent='ورود به پنل'}}
 async function initAuth(){try{const s=await api('/access/session');isAuthenticated=!!s.authenticated;renderAuth();if(isAuthenticated)await scan()}catch(e){isAuthenticated=false;renderAuth();setAuthMessage(e.message||'بررسی وضعیت ورود ناموفق بود.',true)}}
 
@@ -139,6 +139,7 @@ async function calculateRisk(){
 
 
 async function refreshTelegram(){
+ if(!isAuthenticated){$('telegramState').textContent='پس از ورود بررسی می‌شود';$('telegramMessage').textContent='برای مشاهده وضعیت اتصال تلگرام وارد پنل شخصی شوید.';return}
  const state=$('telegramState'),bot=$('telegramBotStatus'),channel=$('telegramChannelStatus'),score=$('telegramMinScore'),message=$('telegramMessage');
  try{
   const d=await api('/telegram/status');
