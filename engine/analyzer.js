@@ -26,6 +26,10 @@ function analyze(market){
  const lowerHighs=Math.max(...latestHighs)<Math.max(...recentHighs);
  const candleRange=range;
  const atrRatio=volatility/price;
+ const priorAtr=atr(candles.slice(0,-5));
+ const priorRanges=candles.slice(-21,-1).map(x=>Number(x.high)-Number(x.low));
+ const averageRange=priorRanges.reduce((a,b)=>a+b,0)/Math.max(1,priorRanges.length);
+ const fiveBarMove=price-Number(candles.at(-6).close);
  const votes=[];
  const add=(group,name,buy,sell,detail)=>{
   const direction=buy&&!sell?'BUY':sell&&!buy?'SELL':'NEUTRAL';
@@ -46,10 +50,10 @@ function analyze(market){
  add('STRUCTURE','Swing structure',higherLows,lowerHighs,'ساختار سقف/کف پنج کندل');
  add('STRUCTURE','Close progression',Number(last.close)>Number(prev.close),Number(last.close)<Number(prev.close),'پیشروی قیمت نسبت به کندل قبل');
  add('STRUCTURE','Bollinger midline',bb&&price>bb.middle,bb&&price<bb.middle,'جایگاه نسبت به میانه باند');
- // 13–15: Volatility and tradability.
- add('VOLATILITY','ATR available',Number.isFinite(volatility)&&volatility>0,false,'وجود دامنه واقعی معتبر');
- add('VOLATILITY','ATR regime',atrRatio>=0.00015&&atrRatio<=0.025,atrRatio>=0.00015&&atrRatio<=0.025,'نوسان در محدوده قابل‌معامله');
- add('VOLATILITY','No oversized candle',candleRange<=volatility*2.5,candleRange<=volatility*2.5,'جلوگیری از ورود پس از کندل جهشی');
+ // 13–15: Directional volatility confirmation; tradability remains a separate hard filter.
+ add('VOLATILITY','ATR expansion with direction',volatility>priorAtr&&body>0,volatility>priorAtr&&body<0,'افزایش دامنه واقعی همراه با جهت کندل');
+ add('VOLATILITY','Range expansion with direction',candleRange>averageRange*1.1&&body>0,candleRange>averageRange*1.1&&body<0,'گسترش دامنه همراه با جهت حرکت');
+ add('VOLATILITY','Normalized five-bar impulse',fiveBarMove>volatility*0.5,fiveBarMove< -volatility*0.5,'شتاب پنج‌کندلی نسبت به ATR');
  // 16–18: Candle confirmation.
  add('PRICE_ACTION','Candle body direction',body>0,body<0,'جهت بدنه کندل');
  add('PRICE_ACTION','Body strength',body>0&&bodyRatio>=0.55,body<0&&bodyRatio>=0.55,'قدرت بدنه کندل');
@@ -58,9 +62,10 @@ function analyze(market){
  const buyVotes=votes.filter(x=>x.direction==='BUY').length;
  const sellVotes=votes.filter(x=>x.direction==='SELL').length;
  const groups=new Set(votes.filter(x=>x.direction!=='NEUTRAL').map(x=>x.group));
- const side=buyVotes>=18&&groups.size>=5?'BUY':sellVotes>=18&&groups.size>=5?'SELL':'WAIT';
+ const tradable=Number.isFinite(volatility)&&volatility>0&&atrRatio>=0.00015&&atrRatio<=0.025&&candleRange<=volatility*2.5;
+ const side=tradable&&buyVotes>=18&&groups.size>=5?'BUY':tradable&&sellVotes>=18&&groups.size>=5?'SELL':'WAIT';
  const aligned=side==='BUY'?buyVotes:side==='SELL'?sellVotes:Math.max(buyVotes,sellVotes);
- const score=Math.round(50+(buyVotes-sellVotes)/36*50);
+ const score=Math.max(0,Math.min(100,Math.round(50+(buyVotes-sellVotes)/18*50)));
  const confidence=side==='SELL'?100-score:score;
  const risk=Math.max(volatility*1.5,price*0.0005);
  const stopLoss=side==='BUY'?price-risk:side==='SELL'?price+risk:null;
