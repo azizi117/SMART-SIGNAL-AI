@@ -76,7 +76,7 @@ async function runJob(job,selected){
   await Promise.all(Array.from({length:3},evaluateWorker));
   evaluated.sort((a,b)=>b.rankScore-a.rankScore);
   const selectedSignals=evaluated.slice(0,2);
-  if(telegram.status().enabled){
+  if(telegram.status().enabled&&telegram.marketIsEnabled('toobit')){
    for(const signal of selectedSignals){
     try{
      const outboundSignal={...signal,signalCreatedAt:new Date().toISOString()};
@@ -145,7 +145,7 @@ async function runForexJob(job){
   await Promise.all(Array.from({length:3},worker));
   job.results=results.sort((a,b)=>b.confidence-a.confidence);
   const selectedSignals=job.results.filter(x=>['BUY','SELL'].includes(x.side)&&x.confidence>=75).slice(0,2);
-  if(telegram.status().enabled){
+  if(telegram.status().enabled&&telegram.marketIsEnabled('forex')){
    for(const signal of selectedSignals){
     try{
      const outbound={...signal,signalCreatedAt:new Date().toISOString()};
