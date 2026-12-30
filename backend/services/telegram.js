@@ -265,23 +265,35 @@ function trackSignal(signal,messageId){
  pending.set(id,{...signal,messageId,lastCandleTime:Number(signal.signalCandleTime)||Date.now(),createdAtMs:Date.now()});
  return true;
 }
-async function checkTrackedSignals(){
+async function checkTrackedSignals(intervalFilter='all'){
  if(!pending.size)return {checked:0,closed:0};
  let checked=0,closed=0;
  const outcomes=[];
  for(const [id,s] of [...pending]){
+  const isForexOneMinute=(s.marketType==='forex'||s.assetClass==='FOREX')&&s.interval==='1m';
+  if(intervalFilter==='1m'&&!isForexOneMinute)continue;
+  if(intervalFilter==='other'&&isForexOneMinute)continue;
   try{
    const data=await signalMarket(s,80);
    const fresh=data.candles.filter(k=>k.time>s.lastCandleTime);
    if(!fresh.length)continue;
    checked++;
    let outcome=null,exitPrice=null,exitTime=null;
-   for(const bar of fresh){
-    const stopHit=s.side==='BUY'?bar.low<=s.stopLoss:bar.high>=s.stopLoss;
-    const target=Number(s.takeProfits?.[0]);
-    const targetHit=s.side==='BUY'?bar.high>=target:bar.low<=target;
-    if(stopHit){outcome='LOSS';exitPrice=Number(s.stopLoss);exitTime=bar.time;break;}
-    if(targetHit){outcome='WIN';exitPrice=target;exitTime=bar.time;break;}
+   if(isForexOneMinute){
+    // Settle at the close of the first fully completed candle after the signal candle.
+    const bar=fresh[0];
+    exitPrice=Number(bar.close);
+    exitTime=bar.time+60000;
+    const pnl=(exitPrice-Number(s.entry))*(s.side==='BUY'?1:-1);
+    outcome=Math.abs(pnl)<1e-12?'DRAW':pnl>0?'WIN':'LOSS';
+   }else{
+    for(const bar of fresh){
+     const stopHit=s.side==='BUY'?bar.low<=s.stopLoss:bar.high>=s.stopLoss;
+     const target=Number(s.takeProfits?.[0]);
+     const targetHit=Number.isFinite(target)&&(s.side==='BUY'?bar.high>=target:bar.low<=target);
+     if(stopHit){outcome='LOSS';exitPrice=Number(s.stopLoss);exitTime=bar.time;break;}
+     if(targetHit){outcome='WIN';exitPrice=target;exitTime=bar.time;break;}
+    }
    }
    if(outcome){
     const pnlPct=(exitPrice-Number(s.entry))/Number(s.entry)*100*(s.side==='BUY'?1:-1);
@@ -294,13 +306,14 @@ async function checkTrackedSignals(){
  if(outcomes.length){
   for(const item of outcomes){
    const {id,s,outcome,exitPrice,exitTime,pnlPct}=item;
+   const label=outcome==='WIN'?'🏆 <b>نتیجه معامله: سود | WIN</b>':outcome==='DRAW'?'➖ <b>نتیجه معامله: مساوی | DRAW</b>':'🛑 <b>نتیجه معامله: ضرر | LOSS</b>';
    const reply=[
-    outcome==='WIN'?'🏆 <b>نتیجه معامله: سود | WIN</b>':'🛑 <b>نتیجه معامله: ضرر | LOSS</b>',
+    label,
     '💎 <b>'+escapeHtml(s.symbol)+'</b> · '+(s.side==='BUY'?'🟢 BUY':'🔴 SELL'),
     '🎯 ورود: <code>'+price(s.entry)+'</code>  |  خروج: <code>'+price(exitPrice)+'</code>',
     '📈 تغییر قیمت: <b>'+faNumber(pnlPct)+'٪</b>',
     '🕰️ زمان نتیجه: <code>'+iranTime(exitTime)+'</code>',
-    '⚠️ نتیجه بر اساس لمس قیمت در کندل '+escapeHtml(s.interval||'10m')+' محاسبه شده است؛ کارمزد و لغزش لحاظ نشده است.'
+    isForexOneMinute?'⚠️ نتیجه بر اساس بسته‌شدن اولین کندل کامل یک‌دقیقه‌ای پس از سیگنال محاسبه شده است؛ کارمزد و لغزش لحاظ نشده است.':'⚠️ نتیجه بر اساس لمس قیمت در کندل '+escapeHtml(s.interval||'10m')+' محاسبه شده است؛ کارمزد و لغزش لحاظ نشده است.'
    ].join('\n');
    try{
     await sendReply(s.messageId,reply);
