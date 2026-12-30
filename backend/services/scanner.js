@@ -66,7 +66,7 @@ async function runJob(job,selected){
      ]);
      if(multi.side!==candidate.side||multi.consensus<35||historical.tradeCount<10||historical.netR<=0)continue;
      const rank=historical.winRate*0.6+multi.consensus*0.25+candidate.baseConfidence*0.15;
-     evaluated.push({...candidate,score:Math.round(candidate.baseConfidence),rankScore:Number(rank.toFixed(2)),
+     evaluated.push({...candidate,score:candidate.score,confidence:Math.round(candidate.baseConfidence),rankScore:Number(rank.toFixed(2)),
       historicalWinRate:historical.winRate,historicalTrades:historical.tradeCount,
       historicalNetR:historical.netR,consensus:multi.consensus,interval:'1h'});
     }catch(error){console.warn('Candidate validation failed:',candidate.symbol,String(error.message||error).slice(0,120));}
