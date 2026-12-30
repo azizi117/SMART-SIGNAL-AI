@@ -65,12 +65,6 @@ app.use('/api',(req,res,next)=>{
  if(!validSession(req))return res.status(401).json({error:'برای ادامه، رمز ورود شخصی را وارد کنید.'});
  next();
 });
-app.get('/api/health',(req,res)=>{
- const url=process.env.SUPABASE_URL;
- const key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY;
- if(!url||!key)return res.status(503).json({error:'تنظیمات اتصال حساب کاربری هنوز کامل نشده است.'});
- res.set('Cache-Control','no-store').json({supabaseUrl:url,supabaseKey:key});
-});
 app.get('/api/health',(req,res)=>res.json({ok:true,service:'SMART SIGNAL AI',mode:'PAPER_ONLY',storage:'browser-local',uptimeSeconds:Math.floor(process.uptime()),time:new Date().toISOString()}));
 app.get('/api/market/:symbol',async(req,res)=>{try{res.json(await market(req.params.symbol.toUpperCase(),req.query.interval||'1h'));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'دریافت داده بازار ناموفق بود'});}});
 app.get('/api/analyze/:symbol',async(req,res)=>{try{const data=await market(req.params.symbol.toUpperCase(),req.query.interval||'1h');res.json(analyze(data));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|حداقل ۳۰ کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'تحلیل انجام نشد؛ منبع داده بازار را بررسی کنید.'});}});
