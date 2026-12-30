@@ -102,7 +102,8 @@ function analyze(candles,symbol){
 function scheduleNext(){
  if(timer)clearTimeout(timer);
  const now=Date.now(),minute=Math.floor(now/MINUTE)*MINUTE;
- const next=minute+(now-minute<30000?30000:90000);
+ // Scan at the minute boundary, then publish at entryTime minus 30 seconds.
+ const next=minute+MINUTE;
  timer=setTimeout(async()=>{
   try{await scanMinute();}catch(error){console.warn('Pocket Option scheduled scan failed:',String(error.message||error).slice(0,180));}
   finally{scheduleNext();}
@@ -124,9 +125,16 @@ async function scanMinute(){
     return analyze(Array.isArray(data.candles)?data.candles:[],symbol);
    }catch(error){console.warn('Pocket Option symbol scan failed:',symbol,String(error.message||error).slice(0,120));return null;}
   }));
-  const remaining=entryTime-Date.now();
-  if(remaining<15000){console.log('Pocket Option scan skipped: less than 15 seconds remain before entry.');return;}
   const selected=results.filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,2);
+  if(!selected.length)return;
+  // Hold completed analysis until exactly 30 seconds before the scheduled entry.
+  const sendAt=entryTime-30000;
+  const waitMs=sendAt-Date.now();
+  if(waitMs>0)await new Promise(resolve=>setTimeout(resolve,waitMs));
+  if(Date.now()>sendAt+5000||entryTime-Date.now()<25000){
+   console.log('Pocket Option scan skipped: unable to publish close to the 30-second entry lead.');
+   return;
+  }
   const telegram=require('./telegram');
   const deliveries=await Promise.all(selected.map(async signal=>{
    const key=signal.symbol+'|'+entryTime;
@@ -188,7 +196,7 @@ async function checkResults(){
 }
 function start(){
  if(!status().enabled){console.log('Pocket Option auto-scan not started:',status().message);return false;}
- console.log('Pocket Option 1m scanner ready; signals are scheduled at second 30 for the next minute.');
+ console.log('Pocket Option 1m scanner ready; analysis starts at minute boundary and signals publish 30 seconds before entry.');
  scheduleNext();
  return true;
 }
