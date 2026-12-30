@@ -138,8 +138,9 @@ app.use((err,req,res,next)=>{
  res.status(status).json({error:status===400?'درخواست نامعتبر است':'خطای داخلی سرویس'});
 });
 const port=Number(process.env.PORT)||3000;
-// Automatic market scan: one instance, ten-minute cadence, scanner prevents overlapping jobs.
-const AUTO_SCAN_INTERVAL_MS=10*60*1000;
+// Automatic market scan: one-minute cadence; scanner prevents overlapping jobs.
+const AUTO_SCAN_INTERVAL_MS=60*1000;
+const RESULT_CHECK_INTERVAL_MS=10*60*1000;
 let autoScanStarting=false;
 async function runAutomaticScan(){
  if(autoScanStarting)return;
@@ -149,8 +150,8 @@ async function runAutomaticScan(){
   const forexOn=state.forexEnabled===true;
   const toobitOn=state.toobitEnabled===true;
   if(forexOn&&toobitOn){
-   const forexHour=Math.floor(Date.now()/3600000)%2===1;
-   if(forexHour){
+   const forexMinute=Math.floor(Date.now()/60000)%2===1;
+   if(forexMinute){
     const job=await startForexScan();
     console.log('Automatic FOREX scan:',job.id,job.status,job.marketType);
    }else{
@@ -176,4 +177,11 @@ const autoScanWarmup=setTimeout(runAutomaticScan,20000);
 autoScanWarmup.unref?.();
 const autoScanTimer=setInterval(runAutomaticScan,AUTO_SCAN_INTERVAL_MS);
 autoScanTimer.unref?.();
+const resultCheckTimer=setInterval(async()=>{
+ try{
+  const result=await telegram.checkTrackedSignals();
+  if(result.closed)console.log('Batched signal results sent:',result.closed);
+ }catch(error){console.warn('Scheduled signal result check failed:',String(error.message||error).slice(0,160));}
+},RESULT_CHECK_INTERVAL_MS);
+resultCheckTimer.unref?.();
 app.listen(port,()=>{console.log('SMART SIGNAL AI listening on '+port+'; private Telegram market controls enabled; scanning every 10 minutes');telegram.startControlBot();});
