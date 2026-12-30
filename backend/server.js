@@ -179,16 +179,16 @@ async function runAutomaticScan(){
  try{
   const state=telegram.status();
   const forexOn=state.forexEnabled===true;
-  const toobitOn=state.toobitEnabled===true;
-  if(!forexOn&&!toobitOn){
+  const futuresOn=state.futuresEnabled===true;
+  if(!forexOn&&!futuresOn){
    console.log('Automatic scans paused: both markets are disabled.');
   }else{
    let job,marketName;
-   if(forexOn&&toobitOn){
+   if(forexOn&&futuresOn){
     marketName=nextAutomaticMarket;
-    nextAutomaticMarket=nextAutomaticMarket==='forex'?'toobit':'forex';
-   }else marketName=forexOn?'forex':'toobit';
-   job=marketName==='forex'?await startForexScan():await startScan('both');
+    nextAutomaticMarket=nextAutomaticMarket==='forex'?'futures':'forex';
+   }else marketName=forexOn?'forex':'futures';
+   job=marketName==='forex'?await startForexScan():await startScan('futures');
    console.log('Automatic '+marketName.toUpperCase()+' scan started:',job.id,job.status);
    const finished=await waitForScan(job.id);
    if(finished){
@@ -224,12 +224,12 @@ async function runScheduledResultChecks(){
  try{
   try{
    const result=await telegram.checkTrackedSignals();
-   if(result.closed)console.log('Individual Forex/Toobit result replies sent:',result.closed);
+   if(result.closed)console.log('Individual Forex/Futures result replies sent:',result.closed);
   }catch(error){
    const message=String(error.message||error).slice(0,160);
-   runtimeHealth.lastError='Forex/Toobit result check: '+message;
+   runtimeHealth.lastError='Forex/Futures result check: '+message;
    console.warn('Scheduled Forex/Toobit result check failed:',message);
-   await telegram.notifyAdmin('بررسی نتیجه فارکس/توبیت ناموفق شد: '+message,'result-check-main');
+   await telegram.notifyAdmin('بررسی نتیجه فارکس/فیوچرز ناموفق شد: '+message,'result-check-main');
   }
  }finally{resultCheckRunning=false;}
 }
