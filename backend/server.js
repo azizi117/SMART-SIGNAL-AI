@@ -145,14 +145,26 @@ async function runAutomaticScan(){
  if(autoScanStarting)return;
  autoScanStarting=true;
  try{
-  const hourBucket=Math.floor(Date.now()/3600000);
-  const forexHour=hourBucket%2===1;
-  if(forexHour){
+  const state=telegram.status();
+  const forexOn=state.forexEnabled===true;
+  const toobitOn=state.toobitEnabled===true;
+  if(forexOn&&toobitOn){
+   const forexHour=Math.floor(Date.now()/3600000)%2===1;
+   if(forexHour){
+    const job=await startForexScan();
+    console.log('Automatic FOREX scan:',job.id,job.status,job.marketType);
+   }else{
+    const job=await startScan('both');
+    console.log('Automatic TOOBIT scan:',job.id,job.status,job.marketType);
+   }
+  }else if(forexOn){
    const job=await startForexScan();
-   console.log('Automatic FOREX scan:',job.id,job.status,job.marketType);
-  }else{
+   console.log('Automatic FOREX-only scan:',job.id,job.status,job.marketType);
+  }else if(toobitOn){
    const job=await startScan('both');
-   console.log('Automatic TOOBIT scan:',job.id,job.status,job.marketType);
+   console.log('Automatic TOOBIT-only scan:',job.id,job.status,job.marketType);
+  }else{
+   console.log('Automatic scans paused: both markets are disabled.');
   }
  }catch(error){
   console.warn('Automatic market scan could not start:',String(error.message||error).slice(0,180));
@@ -164,4 +176,4 @@ const autoScanWarmup=setTimeout(runAutomaticScan,20000);
 autoScanWarmup.unref?.();
 const autoScanTimer=setInterval(runAutomaticScan,AUTO_SCAN_INTERVAL_MS);
 autoScanTimer.unref?.();
-app.listen(port,()=>console.log('SMART SIGNAL AI listening on '+port+'; alternating TOOBIT/FOREX hourly, scanning every 10 minutes'));
+app.listen(port,()=>{console.log('SMART SIGNAL AI listening on '+port+'; private Telegram market controls enabled; scanning every 10 minutes');telegram.startControlBot();});
