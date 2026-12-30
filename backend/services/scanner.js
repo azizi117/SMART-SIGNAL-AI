@@ -86,7 +86,6 @@ async function runJob(job,selected){
     }catch(error){console.warn('Telegram signal delivery failed:',signal.symbol,String(error.message||error).slice(0,160));}
    }
   }
-  await telegram.checkTrackedSignals();
   job.selectedSignals=selectedSignals.map(x=>({symbol:x.symbol,side:x.side,rankScore:x.rankScore,backtestWinRate:x.historicalWinRate,backtestTrades:x.historicalTrades,consensus:x.consensus}));
   job.status='completed';job.updatedAt=new Date().toISOString();
  }catch(e){
@@ -155,7 +154,6 @@ async function runForexJob(job){
     }catch(error){console.warn('Telegram FOREX delivery failed:',signal.symbol,String(error.message||error).slice(0,150));}
    }
   }
-  await telegram.checkTrackedSignals();
   job.selectedSignals=selectedSignals.map(x=>({symbol:x.symbol,side:x.side,confidence:x.confidence}));
   job.status='completed';job.updatedAt=new Date().toISOString();
   console.log('FOREX scan completed:',job.id,'pairs',job.total,'signals',selectedSignals.length);
