@@ -1,13 +1,19 @@
 const {market}=require('./market');
 const sent=new Map();
 let queue=Promise.resolve();
+let runtimeEnabled=null;
 let windowStarted=Date.now(),sentInWindow=0;
 const WINDOW_MS=30*60*1000,MAX_PER_WINDOW=10,DEDUP_MS=6*60*60*1000;
 
 function config(){
  return {token:process.env.TELEGRAM_BOT_TOKEN||'',chatId:process.env.TELEGRAM_CHAT_ID||'',
-  enabled:process.env.TELEGRAM_ENABLED==='true',
+  enabled:runtimeEnabled===null?process.env.TELEGRAM_ENABLED==='true':runtimeEnabled,
   minScore:Math.max(50,Math.min(100,Number(process.env.TELEGRAM_MIN_SCORE)||75))};
+}
+function setEnabled(value){
+ if(typeof value!=='boolean')throw new Error('وضعیت روشن/خاموش نامعتبر است.');
+ runtimeEnabled=value;
+ return status();
 }
 function status(){
  const c=config();
@@ -170,4 +176,4 @@ function publishSignal(signal){
 async function sendTest(){
  return sendText('✅ <b>SMART SIGNAL AI</b>\nاتصال ربات به کانال با موفقیت آزمایش شد.\nاین پیام فقط تست اتصال است؛ هیچ سفارش واقعی ارسال نمی‌شود.');
 }
-module.exports={status,publishSignal,sendTest};
+module.exports={status,setEnabled,publishSignal,sendTest};
