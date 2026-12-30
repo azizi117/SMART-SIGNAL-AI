@@ -33,14 +33,14 @@
   <div id="auth-user" class="auth-user" hidden><span>دسترسی شخصی فعال است</span><button id="sign-out" class="ghost">خروج از پنل</button></div>
  </section>
  <section id="dashboard" class="stats-grid">
-  <article class="stat-card"><span>قیمت دارایی انتخابی</span><strong id="price">—</strong><small>USDT · Binance Spot</small></article>
+  <article class="stat-card"><span>قیمت دارایی انتخابی</span><strong id="price">—</strong><small>USDT · Toobit</small></article>
   <article class="stat-card"><span>جهت آخرین تحلیل</span><strong id="side" class="gold">—</strong><small>خروجی موتور قانون‌محور</small></article>
   <article class="stat-card"><span>امتیاز تحلیل</span><strong id="score">—</strong><small>از ۱۰۰ امتیاز</small></article>
   <article class="stat-card"><span>شاخص قدرت نسبی RSI</span><strong id="rsi">—</strong><small>تایم‌فریم انتخابی</small></article>
  </section>
  <section id="analysis" class="panel analysis-panel">
   <div class="panel-heading"><div><span class="eyebrow">AI MARKET ANALYSIS</span><h2>تحلیل و سیگنال معاملاتی</h2></div><span class="tag">PAPER ONLY</span></div>
-  <div class="toolbar"><label class="symbol-input"><span>نماد معاملاتی</span><input id="symbol" value="BTCUSDT" autocomplete="off" spellcheck="false"></label><label class="symbol-input interval"><span>تایم‌فریم</span><select id="interval"><option value="5m">۵ دقیقه</option><option value="15m">۱۵ دقیقه</option><option value="1h" selected>۱ ساعت</option><option value="4h">۴ ساعت</option><option value="1d">روزانه</option></select></label><button id="scan" class="primary">تحلیل نماد <span>↗</span></button><button id="refresh" class="ghost">به‌روزرسانی</button></div>
+  <div class="toolbar"><label class="symbol-input"><span>بازار</span><select id="marketType"><option value="spot">اسپات</option><option value="futures">فیوچرز USDT-M</option></select></label><label class="symbol-input"><span>نماد معاملاتی</span><input id="symbol" value="BTCUSDT" autocomplete="off" spellcheck="false"></label><label class="symbol-input interval"><span>تایم‌فریم</span><select id="interval"><option value="5m">۵ دقیقه</option><option value="15m">۱۵ دقیقه</option><option value="1h" selected>۱ ساعت</option><option value="4h">۴ ساعت</option><option value="1d">روزانه</option></select></label><button id="scan" class="primary">تحلیل نماد <span>↗</span></button><button id="refresh" class="ghost">به‌روزرسانی</button></div>
   <div class="signal-summary"><div><small>نتیجه تحلیل</small><strong id="signal-title">در انتظار داده بازار</strong><p id="signal-description">نماد را تحلیل کنید تا جزئیات و سطوح محاسبه‌شده نمایش داده شوند.</p></div><div class="signal-score"><span>امتیاز</span><b id="signal-score">—</b></div></div>
   <div id="levels" class="levels-grid"><div><small>قیمت ورود</small><b>—</b></div><div><small>حد ضرر</small><b>—</b></div><div><small>هدف اول</small><b>—</b></div><div><small>هدف دوم</small><b>—</b></div><div><small>هدف سوم</small><b>—</b></div><div><small>هدف چهارم</small><b>—</b></div><div><small>هدف پنجم</small><b>—</b></div><div><small>ریسک به بازده</small><b>—</b></div></div>
   <div class="reason-box"><b>دلایل تحلیل</b><ul id="reasons"><li>پس از تحلیل، دلایل سیگنال اینجا نمایش داده می‌شود.</li></ul></div>
@@ -48,7 +48,7 @@
   <p id="notice" class="notice">این نسخه فقط برای Paper Trading است و هیچ سفارش واقعی به صرافی ارسال نمی‌کند.</p>
  </section>
  <section id="scanner" class="panel">
-  <div class="panel-heading"><div><span class="eyebrow">MARKET SCANNER</span><h2>اسکن هوشمند بازار</h2><p>جفت‌ارزهای USDT بر اساس حجم معاملات ۲۴ ساعته</p></div><button id="marketScan" class="primary">شروع اسکن</button></div>
+  <div class="panel-heading"><div><span class="eyebrow">MARKET SCANNER</span><h2>اسکن هوشمند بازار</h2><p>تمام نمادهای فعال USDT در اسپات و فیوچرز توبیت</p></div><label class="symbol-input"><span>بازار اسکن</span><select id="scanMarketType"><option value="both">اسپات + فیوچرز</option><option value="spot">فقط اسپات</option><option value="futures">فقط فیوچرز</option></select></label><button id="marketScan" class="primary">شروع اسکن</button></div>
   <div class="table-wrap"><div class="table-head"><span>نماد</span><span>جهت</span><span>امتیاز</span><span>تغییر ۲۴ ساعته</span></div><div id="scanResults" class="table-body"><div class="empty">برای دریافت فهرست بازار، اسکن را اجرا کنید.</div></div></div>
  </section>
  <section id="paper" class="panel">
@@ -56,7 +56,7 @@
   <div id="trades" class="empty">برای مشاهده معاملات وارد حساب شوید.</div>
  </section>
  <section id="method" class="panel method-panel"><span class="eyebrow">ENGINE TRANSPARENCY</span><h2>درباره موتور تحلیل</h2><p>نسخه فعلی از قوانین و اندیکاتورهای تکنیکال مانند EMA، SMA، RSI، MACD، Bollinger Bands، ATR، حمایت و مقاومت و فیبوناچی استفاده می‌کند. این موتور مدل هوش مصنوعی آموزش‌دیده نیست و خروجی آن پیش‌بینی قطعی بازار محسوب نمی‌شود.</p><div class="method-tags"><span>EMA / SMA</span><span>RSI</span><span>MACD</span><span>Bollinger</span><span>ATR</span><span>Fibonacci</span><span>Support / Resistance</span></div></section>
- <footer><b>SMART SIGNAL AI</b><span>ANALYZE SMARTER. SIGNAL WITH DISCIPLINE.</span><small>داده عمومی Binance Spot · فقط معاملات آزمایشی · بدون تضمین سود</small></footer>
+ <footer><b>SMART SIGNAL AI</b><span>ANALYZE SMARTER. SIGNAL WITH DISCIPLINE.</span><small>داده عمومی Toobit Spot و USDT-M Futures · فقط معاملات آزمایشی · بدون تضمین سود</small></footer>
 </main>
 </div>
 <script type="module" src="/app.js"></script>
