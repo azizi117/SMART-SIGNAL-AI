@@ -12,7 +12,7 @@ const controlKeyboard={inline_keyboard:[
  [{text:'🟢 سیگنال توبیت روشن',callback_data:'market:toobit:on'},{text:'🔴 سیگنال توبیت خاموش',callback_data:'market:toobit:off'}]
 ]};
 let windowStarted=Date.now(),sentInWindow=0;
-const WINDOW_MS=30*60*1000,MAX_PER_WINDOW=10,DEDUP_MS=6*60*60*1000;
+const WINDOW_MS=10*60*1000,MAX_PER_WINDOW=10,DEDUP_MS=6*60*60*1000;
 
 function config(){
  return {token:process.env.TELEGRAM_BOT_TOKEN||'',chatId:process.env.TELEGRAM_CHAT_ID||'',
