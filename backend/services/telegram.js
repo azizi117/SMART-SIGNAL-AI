@@ -6,11 +6,11 @@ const pocketSent=new Map();
 const pending=new Map();
 let queue=Promise.resolve();
 let runtimeEnabled=null;
-const marketEnabled={forex:true,toobit:true,pocketoption:false};
+const marketEnabled={forex:true,futures:true,pocketoption:false};
 let controlOffset=0,controlPolling=false;
 const controlKeyboard={inline_keyboard:[
  [{text:'🟢 سیگنال فارکس روشن',callback_data:'market:forex:on'},{text:'🔴 سیگنال فارکس خاموش',callback_data:'market:forex:off'}],
- [{text:'🟢 سیگنال توبیت روشن',callback_data:'market:toobit:on'},{text:'🔴 سیگنال توبیت خاموش',callback_data:'market:toobit:off'}],
+ [{text:'🟢 سیگنال فیوچرز روشن',callback_data:'market:futures:on'},{text:'🔴 سیگنال فیوچرز خاموش',callback_data:'market:futures:off'}],
  [{text:'🟢 سیگنال پاکت آپشن روشن',callback_data:'market:pocketoption:on'},{text:'🔴 سیگنال پاکت آپشن خاموش',callback_data:'market:pocketoption:off'}]
 ]};
 let windowStarted=Date.now(),sentInWindow=0;
@@ -35,7 +35,7 @@ function setEnabled(value){
 function status(){
  const c=config();
  return {configured:!!(c.token&&c.chatId),enabled:c.enabled&&!!(c.token&&c.chatId),
-  forexEnabled:marketEnabled.forex,toobitEnabled:marketEnabled.toobit,pocketOptionEnabled:marketEnabled.pocketoption,
+  forexEnabled:marketEnabled.forex,futuresEnabled:marketEnabled.futures,pocketOptionEnabled:marketEnabled.pocketoption,
   minScore:c.minScore,channelConfigured:!!c.chatId,botConfigured:!!c.token};
 }
 function escapeHtml(value){
@@ -205,7 +205,7 @@ async function sendText(text,{force=false}={}){
 function publishSignal(signal){
  const c=config();
  const confidence=signal?.side==='SELL'?100-Number(signal.score):Number(signal?.score);
- if(!c.enabled||!c.token||!c.chatId||!marketIsEnabled(signal?.marketType==='forex'||signal?.assetClass==='FOREX'?'forex':'toobit')||!signal||!['BUY','SELL'].includes(signal.side)||!Number.isFinite(confidence)||confidence<c.minScore)return Promise.resolve({sent:false,reason:'filtered'});
+ if(!c.enabled||!c.token||!c.chatId||!marketIsEnabled(signal?.marketType==='forex'||signal?.assetClass==='FOREX'?'forex':'futures')||!signal||!['BUY','SELL'].includes(signal.side)||!Number.isFinite(confidence)||confidence<c.minScore)return Promise.resolve({sent:false,reason:'filtered'});
  const key=signal.symbol+'|'+signal.marketType+'|'+signal.side;
  const now=Date.now();
  for(const [k,t] of sent)if(now-t>DEDUP_MS)sent.delete(k);
@@ -329,7 +329,7 @@ async function telegramCall(method,payload){
 function controlText(){
  return '⚙️ <b>مدیریت ارسال سیگنال‌ها</b>\n\n'+
   '💱 فارکس: '+(marketEnabled.forex?'🟢 روشن':'🔴 خاموش')+'\n'+
-  '🚀 توبیت: '+(marketEnabled.toobit?'🟢 روشن':'🔴 خاموش')+'\n'+
+  '🚀 فیوچرز توبیت: '+(marketEnabled.futures?'🟢 روشن':'🔴 خاموش')+'\n'+
   '🟣 پاکت آپشن: '+(marketEnabled.pocketoption?'🟢 روشن':'🔴 خاموش')+'\n\n'+
   'با دکمه‌های زیر هر بازار را جداگانه کنترل کن.';
 }
@@ -360,7 +360,7 @@ async function handleControlUpdate(update){
    await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'دسترسی غیرمجاز',show_alert:true});
    return;
   }
-  const match=/^market:(forex|toobit|pocketoption):(on|off)$/.exec(callback.data||'');
+  const match=/^market:(forex|futures|pocketoption):(on|off)$/.exec(callback.data||'');
   if(!match){await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'دکمه نامعتبر'});return;}
   setMarketEnabled(match[1],match[2]==='on');
   await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'وضعیت ذخیره شد'});
