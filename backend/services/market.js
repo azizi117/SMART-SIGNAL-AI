@@ -31,7 +31,7 @@ async function market(symbol,interval='1h',limit=200,marketType='spot'){
  const query='?symbol='+encodeURIComponent(symbol)+'&interval='+sourceInterval+'&startTime='+startTime+'&endTime='+endTime+'&limit='+sourceLimit;
  const raw=await request('/quote/v1/klines'+query);
  if(!Array.isArray(raw)||raw.length<30)throw new Error('داده کندل کافی از توبیت دریافت نشد');
- let candles=raw.map(k=>({time:Number(k[0]),open:Number(k[1]),high:Number(k[2]),low:Number(k[3]),close:Number(k[4]),volume:Number(k[5])})).sort((a,b)=>a.time-b.time);
+ let candles=raw.map(k=>({time:Number(k[0]),open:Number(k[1]),high:Number(k[2]),low:Number(k[3]),close:Number(k[4]),volume:Number(k[5])})).filter(k=>Number.isFinite(k.time)&&k.time+intervalMs[sourceInterval]<=Date.now()).sort((a,b)=>a.time-b.time);
  if(interval==='10m'){
   const groups=new Map();
   for(const k of candles){const bucket=Math.floor(k.time/600000)*600000;const g=groups.get(bucket);
