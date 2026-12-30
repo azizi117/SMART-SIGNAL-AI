@@ -23,31 +23,23 @@ function iranTime(){
  }).format(new Date());
 }
 function formatSignal(s){
- const buy=s.side==='BUY',emoji=buy?'🟢':'🔴';
+ const buy=s.side==='BUY';
  const lines=[
-  '━━━━━━━━━━━━━━━━━━',
-  '🤖 <b>SMART SIGNAL AI</b> <i>· PRO ALERT</i>',
-  '━━━━━━━━━━━━━━━━━━',
-  emoji+' <b>'+(buy?'BUY | سیگنال خرید':'SELL | سیگنال فروش')+'</b>',
-  '💎 نماد: <code>'+escapeHtml(s.symbol)+'</code>',
-  '📊 بازار: '+(s.marketType==='futures'?'فیوچرز USDT-M':'اسپات')+'  |  ⏱ تایم‌فریم: '+escapeHtml(s.interval||'1h'),
-  '',
+  '🤖 <b>SMART SIGNAL AI</b>',
+  buy?'🟢 <b>BUY | خرید</b>':'🔴 <b>SELL | فروش</b>',
+  '💎 <b>'+escapeHtml(s.symbol)+'</b>',
+  '📊 '+(s.marketType==='futures'?'فیوچرز USDT-M':'اسپات')+' · ⏱ '+escapeHtml(s.interval||'1h'),
   '💰 <b>مدیریت معامله</b>',
-  '▫️ ورود: <code>'+escapeHtml(s.entry)+'</code>',
+  '🎯 ورود: <code>'+escapeHtml(s.entry)+'</code>',
   '🛑 حد ضرر: <code>'+escapeHtml(s.stopLoss)+'</code>',
-  ...(Array.isArray(s.takeProfits)?s.takeProfits.map((x,i)=>'🎯 هدف '+(i+1)+': <code>'+escapeHtml(x)+'</code>'):[]),
-  '',
+  ...(Array.isArray(s.takeProfits)?s.takeProfits.slice(0,3).map((x,i)=>(['🥇','🥈','🥉'][i]||'🎯')+' هدف '+(i+1)+': <code>'+escapeHtml(x)+'</code>'):[]),
   '🧠 <b>تحلیل هوشمند</b>',
-  '⭐ امتیاز سیگنال: <b>'+Number(s.score||0)+'/100</b>',
-  '📈 RSI: '+(Number.isFinite(Number(s.rsi))?Number(s.rsi).toFixed(2):'—'),
-  ...(s.ai?.probabilityUp!==undefined?['🧪 احتمال رشد مدل: '+Number(s.ai.probabilityUp).toFixed(2)+'%']:[]),
-  ...(s.ai?.quality?.balancedAccuracy!==undefined?['📋 دقت متوازن اعتبارسنجی: '+(Number(s.ai.quality.balancedAccuracy)*100).toFixed(1)+'%']:[]),
-  '',
-  '🕰 <b>زمان ایران 🇮🇷</b>',
-  '<code>'+iranTime()+'</code>',
-  '━━━━━━━━━━━━━━━━━━',
-  '⚠️ <i>آزمایشی و صرفاً جهت اطلاع؛ بدون اجرای سفارش واقعی و بدون تضمین سود.</i>',
-  '<b>SMART SIGNAL AI</b>'
+  '⭐ قدرت سیگنال: <b>'+Number(s.score||0)+'/100</b>',
+  ...(s.ai?.probabilityUp!==undefined?['📈 احتمال رشد مدل: <b>'+Number(s.ai.probabilityUp).toFixed(1)+'%</b>']:[]),
+  ...(s.ai?.quality?.balancedAccuracy!==undefined?['🛡️ دقت متوازن اعتبارسنجی: '+(Number(s.ai.quality.balancedAccuracy)*100).toFixed(1)+'%']:[]),
+  '🕰️ زمان ایران 🇮🇷',
+  '<code>'+new Intl.DateTimeFormat('fa-IR-u-ca-persian',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date())+'</code>',
+  '⚠️ <i>آزمایشی؛ بدون اجرای سفارش واقعی و بدون تضمین سود.</i>'
  ];
  return lines.join('\n');
 }
