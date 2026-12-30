@@ -6,6 +6,7 @@ const crypto=require('crypto');
 const {market}=require('./services/market');
 const {startScan,getScanJob}=require('./services/scanner');
 const {analyze}=require('../engine/analyzer');
+const {analyzeWithML,trainAndPredict}=require('./services/ml');
 const {analyzeMulti,backtest}=require('./services/pro');
 const telegram=require('./services/telegram');
 const app=express();
@@ -91,7 +92,11 @@ app.get('/api/telegram/status',(req,res)=>res.json(telegram.status()));
 app.post('/api/telegram/test',async(req,res)=>{try{const result=await telegram.sendTest();res.json(result);}catch(e){res.status(502).json({error:e.message||'ارسال پیام آزمایشی تلگرام ناموفق بود.'});}});
 app.get('/api/health',(req,res)=>res.json({ok:true,service:'SMART SIGNAL AI',mode:'PAPER_ONLY',storage:'supabase-postgres',uptimeSeconds:Math.floor(process.uptime()),time:new Date().toISOString()}));
 app.get('/api/market/:symbol',async(req,res)=>{try{res.json(await market(req.params.symbol.toUpperCase(),req.query.interval||'1h',200,req.query.marketType||'spot'));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'دریافت داده بازار ناموفق بود'});}});
-app.get('/api/analyze/:symbol',async(req,res)=>{try{const data=await market(req.params.symbol.toUpperCase(),req.query.interval||'1h',200,req.query.marketType||'spot');res.json(analyze(data));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|حداقل ۳۰ کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'تحلیل انجام نشد؛ منبع داده بازار را بررسی کنید.'});}});
+app.get('/api/analyze/:symbol',async(req,res)=>{try{
+ const data=await market(req.params.symbol.toUpperCase(),req.query.interval||'1h',500,req.query.marketType||'spot');
+ res.json(analyzeWithML(analyze(data),data.candles));
+}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|حداقل ۳۰ کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'تحلیل انجام نشد؛ منبع داده بازار را بررسی کنید.'});}});
+app.get('/api/ai/status',(req,res)=>res.json({engine:'regularized-logistic-regression',training:'rolling Toobit candle history',validation:'chronological holdout',minimumCandles:180,horizonBars:8,mode:'PAPER_ONLY',externalModelKeyRequired:false}));
 app.get('/api/pro/analyze/:symbol',async(req,res)=>{try{
  const symbol=req.params.symbol.toUpperCase(),type=req.query.marketType||'spot';
  if(!/^[A-Z0-9-]{5,40}$/.test(symbol))return res.status(400).json({error:'نماد نامعتبر است.'});

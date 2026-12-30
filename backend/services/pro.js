@@ -1,32 +1,36 @@
 const {market}=require('./market');
 const {analyze}=require('../../engine/analyzer');
+const {trainAndPredict}=require('./ml');
 
 const FRAMES=[{interval:'15m',weight:0.2},{interval:'1h',weight:0.5},{interval:'4h',weight:0.3}];
 function direction(a){return a.side==='BUY'?1:a.side==='SELL'?-1:0;}
 
 async function analyzeMulti(symbol,marketType='spot'){
  const frames=await Promise.all(FRAMES.map(async f=>{
-  const data=await market(symbol,f.interval,160,marketType);
-  return {...analyze(data),weight:f.weight};
+  const data=await market(symbol,f.interval,f.interval==='1h'?500:160,marketType);
+  return {...analyze(data),weight:f.weight,candles:data.candles};
  }));
  const weighted=frames.reduce((sum,f)=>sum+direction(f)*f.weight,0);
- const side=weighted>=0.35?'BUY':weighted<=-0.35?'SELL':'WAIT';
+ const weightedSide=weighted>=0.35?'BUY':weighted<=-0.35?'SELL':'WAIT';
  const consensus=Math.round(Math.abs(weighted)*100);
  const base=frames.find(f=>f.interval==='1h');
- const sideValue=side==='BUY'?1:side==='SELL'?-1:0;
- const aligned=frames.filter(f=>direction(f)===sideValue&&side!=='WAIT').length;
+ const ml=trainAndPredict(base.candles);
+ const side=ml.ready&&ml.side===weightedSide?weightedSide:'WAIT';
+ const sideValue=weightedSide==='BUY'?1:weightedSide==='SELL'?-1:0;
+ const aligned=frames.filter(f=>direction(f)===sideValue&&weightedSide!=='WAIT').length;
  const reasons=[
   'هم‌جهتی تایم‌فریم‌ها: '+aligned+' از 3',
+  'فیلتر یادگیری ماشین: '+ml.reason,
   ...frames.map(f=>f.interval+' · '+f.side+' · امتیاز '+f.score)
  ];
  return {
-  symbol,marketType,side,consensus,score:Math.round((base.score*0.55)+(consensus*0.45)),
+  symbol,marketType,side,consensus,score:side==='WAIT'?Math.min(59,Math.round((base.score*0.55)+(consensus*0.45))):Math.round((base.score*0.35)+(consensus*0.25)+(ml.confidence*0.4)),
   entry:base.price,stopLoss:side==='BUY'?base.price-Math.max(base.atr||0,base.price*.008,Math.abs(base.price-(base.ema21||base.price))*.8):side==='SELL'?base.price+Math.max(base.atr||0,base.price*.008,Math.abs(base.price-(base.ema21||base.price))*.8):null,
   takeProfits:side==='WAIT'?[]:[1,2,3,4,5].map(n=>side==='BUY'?base.price+Math.max(base.atr||0,base.price*.008,Math.abs(base.price-(base.ema21||base.price))*.8)*n:base.price-Math.max(base.atr||0,base.price*.008,Math.abs(base.price-(base.ema21||base.price))*.8)*n),
   riskReward:side==='WAIT'?null:[1,2,3,4,5],price:base.price,frames:frames.map(f=>({
    interval:f.interval,side:f.side,score:f.score,rsi:f.rsi,weight:f.weight
-  })),reasons,createdAt:new Date().toISOString(),mode:'MULTI_TIMEFRAME_RULE_BASED_PAPER_ONLY',
-  notice:'هم‌گرایی چندتایم‌فریمی قانون‌محور است؛ AI آموزش‌دیده یا تضمین سود نیست.'
+  })),reasons,ai:ml,createdAt:new Date().toISOString(),mode:'MULTI_TIMEFRAME_ML_GATED_PAPER_ONLY',
+  notice:'صدور سیگنال PRO نیازمند توافق تایم‌فریم‌ها و مدل یادگیری ماشین است؛ فقط آزمایشی و بدون تضمین سود.'
  };
 }
 
