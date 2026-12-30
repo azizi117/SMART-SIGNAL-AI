@@ -6,6 +6,7 @@ const crypto=require('crypto');
 const {market}=require('./services/market');
 const {startScan,getScanJob}=require('./services/scanner');
 const {analyze}=require('../engine/analyzer');
+const {analyzeMulti,backtest}=require('./services/pro');
 const app=express();
 app.set('trust proxy',1);
 app.disable('x-powered-by');
@@ -88,6 +89,24 @@ app.use('/api',(req,res,next)=>{
 app.get('/api/health',(req,res)=>res.json({ok:true,service:'SMART SIGNAL AI',mode:'PAPER_ONLY',storage:'supabase-postgres',uptimeSeconds:Math.floor(process.uptime()),time:new Date().toISOString()}));
 app.get('/api/market/:symbol',async(req,res)=>{try{res.json(await market(req.params.symbol.toUpperCase(),req.query.interval||'1h',200,req.query.marketType||'spot'));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'دریافت داده بازار ناموفق بود'});}});
 app.get('/api/analyze/:symbol',async(req,res)=>{try{const data=await market(req.params.symbol.toUpperCase(),req.query.interval||'1h',200,req.query.marketType||'spot');res.json(analyze(data));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|حداقل ۳۰ کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'تحلیل انجام نشد؛ منبع داده بازار را بررسی کنید.'});}});
+app.get('/api/pro/analyze/:symbol',async(req,res)=>{try{
+ const symbol=req.params.symbol.toUpperCase(),type=req.query.marketType||'spot';
+ if(!/^[A-Z0-9-]{5,40}$/.test(symbol))return res.status(400).json({error:'نماد نامعتبر است.'});
+ res.json(await analyzeMulti(symbol,type));
+}catch(e){res.status(502).json({error:'تحلیل چندتایم‌فریمی ناموفق بود؛ داده توبیت را بررسی کنید.'});}});
+app.get('/api/pro/backtest/:symbol',async(req,res)=>{try{
+ const symbol=req.params.symbol.toUpperCase(),type=req.query.marketType||'spot',interval=req.query.interval||'1h';
+ if(!/^[A-Z0-9-]{5,40}$/.test(symbol))return res.status(400).json({error:'نماد نامعتبر است.'});
+ if(!['5m','15m','1h','4h','1d'].includes(interval))return res.status(400).json({error:'تایم‌فریم نامعتبر است.'});
+ res.json(await backtest(symbol,interval,type));
+}catch(e){res.status(502).json({error:'بک‌تست انجام نشد؛ داده تاریخی توبیت را بررسی کنید.'});}});
+app.post('/api/risk/calc',(req,res)=>{
+ const equity=Number(req.body?.equity),riskPct=Number(req.body?.riskPct),entry=Number(req.body?.entry),stopLoss=Number(req.body?.stopLoss);
+ if(![equity,riskPct,entry,stopLoss].every(Number.isFinite)||equity<=0||riskPct<=0||riskPct>5||entry<=0||stopLoss<=0||entry===stopLoss)
+  return res.status(400).json({error:'مقادیر نامعتبر است؛ ریسک باید بین ۰ تا ۵ درصد باشد.'});
+ const riskAmount=equity*riskPct/100,distance=Math.abs(entry-stopLoss),quantity=riskAmount/distance;
+ res.json({equity,riskPct,riskAmount,entry,stopLoss,quantity,notional:quantity*entry,lossAtStop:riskAmount,mode:'PAPER_ONLY'});
+});
 app.post('/api/scan',async(req,res)=>{try{res.status(202).json(await startScan(req.body?.marketType||'both'));}catch(e){res.status(409).json({error:e.message||'شروع اسکن بازار ناموفق بود.'});}});
 app.get('/api/scan/:jobId',(req,res)=>{const job=getScanJob(req.params.jobId);if(!job)return res.status(404).json({error:'شناسه اسکن پیدا نشد یا منقضی شده است.'});res.json(job);});
 app.get('/api/paper',async(req,res)=>{try{const data=await personalTradesRpc({action:'list'});res.json({trades:(data.trades||[]).map(serializeTrade)});}catch(e){res.status(502).json({error:e.message||'دریافت تاریخچه معاملات ناموفق بود.'});}});
