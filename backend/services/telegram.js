@@ -17,13 +17,18 @@ function escapeHtml(value){
  return String(value??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 }
 function iranTime(){
- return new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn',{
+ return new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-arabext',{
   timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',
   hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
- }).format(new Date());
+ }).format(new Date()).replace('،', ' -');
+}
+function price(value){
+ const n=Number(value);
+ if(!Number.isFinite(n))return escapeHtml(value);
+ return new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(n);
 }
 function faNumber(value){
- return new Intl.NumberFormat('fa-IR',{maximumFractionDigits:1}).format(Number(value)||0);
+ return new Intl.NumberFormat('fa-IR-u-nu-arabext',{maximumFractionDigits:1}).format(Number(value)||0);
 }
 function formatSignal(s){
  const buy=s.side==='BUY';
@@ -34,7 +39,7 @@ function formatSignal(s){
   '🤖 <b>SMART SIGNAL AI</b>',
   '🚀 <b>PRO</b>',
   '',
-  buy?'### 🟢 <b>BUY | خرید</b>':'### 🔴 <b>SELL | فروش</b>',
+  buy?'🟢 <b>BUY | خرید</b>':'🔴 <b>SELL | فروش</b>',
   '',
   '💎 <b>'+escapeHtml(s.symbol)+'</b>',
   '',
