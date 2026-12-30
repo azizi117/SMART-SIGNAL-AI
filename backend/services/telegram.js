@@ -11,7 +11,7 @@ let controlOffset=0,controlPolling=false;
 const controlKeyboard={inline_keyboard:[
  [{text:'🟢 سیگنال فارکس روشن',callback_data:'market:forex:on'},{text:'🔴 سیگنال فارکس خاموش',callback_data:'market:forex:off'}],
  [{text:'🟢 سیگنال فیوچرز روشن',callback_data:'market:futures:on'},{text:'🔴 سیگنال فیوچرز خاموش',callback_data:'market:futures:off'}],
- [{text:'🟢 سیگنال پاکت آپشن روشن',callback_data:'market:pocketoption:on'},{text:'🔴 سیگنال پاکت آپشن خاموش',callback_data:'market:pocketoption:off'}]
+ [{text:'🟢 فارکس ۱ دقیقه‌ای (پاکت آپشن) روشن',callback_data:'market:pocketoption:on'},{text:'🔴 فارکس ۱ دقیقه‌ای (پاکت آپشن) خاموش',callback_data:'market:pocketoption:off'}]
 ]};
 let windowStarted=Date.now(),sentInWindow=0;
 const WINDOW_MS=10*60*1000,MAX_PER_WINDOW=10,DEDUP_MS=6*60*60*1000;
@@ -205,7 +205,9 @@ async function sendText(text,{force=false}={}){
 function publishSignal(signal){
  const c=config();
  const confidence=signal?.side==='SELL'?100-Number(signal.score):Number(signal?.score);
- if(!c.enabled||!c.token||!c.chatId||!marketIsEnabled(signal?.marketType==='forex'||signal?.assetClass==='FOREX'?'forex':'futures')||!signal||!['BUY','SELL'].includes(signal.side)||!Number.isFinite(confidence)||confidence<c.minScore)return Promise.resolve({sent:false,reason:'filtered'});
+ const isForex=signal?.marketType==='forex'||signal?.assetClass==='FOREX';
+ const enabled=isForex?marketIsEnabled((signal?.interval||'10m')==='1m'?'pocketoption':'forex'):marketIsEnabled('futures');
+ if(!c.enabled||!c.token||!c.chatId||!enabled||!signal||!['BUY','SELL'].includes(signal.side)||!Number.isFinite(confidence)||confidence<c.minScore)return Promise.resolve({sent:false,reason:'filtered'});
  const key=signal.symbol+'|'+signal.marketType+'|'+(signal.interval||'10m')+'|'+signal.side;
  const now=Date.now();
  for(const [k,t] of sent)if(now-t>DEDUP_MS)sent.delete(k);
@@ -330,7 +332,7 @@ function controlText(){
  return '⚙️ <b>مدیریت ارسال سیگنال‌ها</b>\n\n'+
   '💱 فارکس: '+(marketEnabled.forex?'🟢 روشن':'🔴 خاموش')+'\n'+
   '🚀 فیوچرز توبیت: '+(marketEnabled.futures?'🟢 روشن':'🔴 خاموش')+'\n'+
-  '🟣 پاکت آپشن: '+(marketEnabled.pocketoption?'🟢 روشن':'🔴 خاموش')+'\n\n'+
+  '🟣 فارکس ۱ دقیقه‌ای (دکمه پاکت آپشن): '+(marketEnabled.pocketoption?'🟢 روشن':'🔴 خاموش')+'\n\n'+
   'با دکمه‌های زیر هر بازار را جداگانه کنترل کن.';
 }
 async function sendControlMenu(chatId){
