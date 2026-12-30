@@ -391,4 +391,4 @@ async function startControlBot(){
 async function sendTest(){
  return sendText('✅ <b>SMART SIGNAL AI</b>\nاتصال ربات به کانال با موفقیت آزمایش شد.\nاین پیام فقط تست اتصال است؛ هیچ سفارش واقعی ارسال نمی‌شود.');
 }
-module.exports={status,setEnabled,setMarketEnabled,marketIsEnabled,startControlBot,publishSignal,publishPocketSignal,sendPocketResults,trackSignal,checkTrackedSignals,sendTest};
+module.exports={status,setEnabled,setMarketEnabled,marketIsEnabled,startControlBot,publishSignal,publishPocketSignal,sendPocketResults,sendReply,trackSignal,checkTrackedSignals,sendTest};
