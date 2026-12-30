@@ -101,7 +101,7 @@ app.get('/api/health',(req,res)=>{
    lastResultCheckAt:runtimeHealth.lastResultCheckAt?new Date(runtimeHealth.lastResultCheckAt).toISOString():null,
    lastError:runtimeHealth.lastError||null,
    resultCheckRunning,scanStarting:autoScanStarting,
-   scanHeartbeatAgeSeconds:runtimeHealth.lastAutoScanAttemptAt?Math.floor((now-runtimeHealth.lastAutoScanAttemptAt)/1000):null}},
+   scanHeartbeatAgeSeconds:runtimeHealth.lastAutoScanAttemptAt?Math.floor((now-runtimeHealth.lastAutoScanAttemptAt)/1000):null},
   time:new Date().toISOString()});
 });
 app.get('/api/market/:symbol',async(req,res)=>{try{res.json(await market(req.params.symbol.toUpperCase(),req.query.interval||'10m',200,req.query.marketType||'spot'));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'دریافت داده بازار ناموفق بود'});}});
