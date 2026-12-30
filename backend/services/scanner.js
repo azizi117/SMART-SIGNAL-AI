@@ -36,7 +36,7 @@ async function runJob(job,selected){
     if(current>=selected.length)return;
     const item=selected[current];
     try{
-     const data=await market(item.symbol,'10m',100,item.marketType);
+     const data=await market(item.symbol,'10m',250,item.marketType);
      const signal=analyze(data);
      const enriched={...signal,marketType:item.marketType,change24h:tickerMaps.get(item.marketType)?.get(item.symbol)??null};
      enriched.signalCandleTime=data.candles.at(-1).time;
