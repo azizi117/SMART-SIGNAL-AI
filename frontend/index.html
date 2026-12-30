@@ -18,6 +18,7 @@
   <a href="#analysis">⌁ <span>تحلیل و سیگنال</span></a>
   <a href="#pro">✧ <span>نسخه PRO</span></a>
   <a href="#scanner">◫ <span>اسکن بازار</span></a>
+  <a href="#telegram">➤ <span>ربات تلگرام</span></a>
   <a href="#paper">◷ <span>معاملات آزمایشی</span></a>
   <a href="#method">✧ <span>روش تحلیل</span></a>
  </nav>
@@ -67,6 +68,17 @@
   <div class="panel-heading"><div><span class="eyebrow">MARKET SCANNER</span><h2>اسکن هوشمند بازار</h2><p>تمام نمادهای فعال USDT در اسپات و فیوچرز توبیت</p></div><label class="symbol-input"><span>بازار اسکن</span><select id="scanMarketType"><option value="both">اسپات + فیوچرز</option><option value="spot">فقط اسپات</option><option value="futures">فقط فیوچرز</option></select></label><button id="marketScan" class="primary">شروع اسکن</button></div>
   <div id="scanProgress" class="scan-progress" hidden><div class="scan-progress-meta"><span id="scanProgressText">در حال آماده‌سازی اسکن…</span><b id="scanProgressPercent">۰٪</b></div><div class="scan-progress-track"><div id="scanProgressFill"></div></div></div>
   <div class="table-wrap"><div class="table-head"><span>نماد</span><span>جهت</span><span>امتیاز</span><span>تغییر ۲۴ ساعته</span></div><div id="scanResults" class="table-body"><div class="empty">برای دریافت فهرست بازار، اسکن را اجرا کنید.</div></div></div>
+ </section>
+ <section id="telegram" class="panel telegram-panel">
+  <div class="panel-heading"><div><span class="eyebrow">TELEGRAM CHANNEL BOT</span><h2>اتصال کانال تلگرام</h2><p>ارسال خودکار سیگنال‌های دارای امتیاز کافی از اسکن بازار</p></div><span id="telegramState" class="tag">در حال بررسی</span></div>
+  <div class="telegram-info">
+   <div><small>وضعیت ربات</small><b id="telegramBotStatus">—</b></div>
+   <div><small>وضعیت کانال</small><b id="telegramChannelStatus">—</b></div>
+   <div><small>حداقل امتیاز ارسال</small><b id="telegramMinScore">—</b></div>
+  </div>
+  <div class="telegram-actions"><button id="telegramRefresh" class="ghost">بررسی اتصال</button><button id="telegramTest" class="primary">ارسال پیام آزمایشی</button></div>
+  <p id="telegramMessage" class="notice">برای اتصال، توکن BotFather و شناسه کانال باید در متغیرهای محرمانه Render ثبت شوند. توکن را داخل چت یا کد سایت قرار نده.</p>
+  <p class="notice">ارسال خودکار فقط هنگام اسکن بازار انجام می‌شود؛ سیگنال‌های BUY/SELL با امتیاز حداقل ۷۵، با جلوگیری از تکرار و محدودیت تعداد پیام ارسال می‌شوند.</p>
  </section>
  <section id="paper" class="panel">
   <div class="panel-heading"><div><span class="eyebrow">PAPER PORTFOLIO</span><h2>تاریخچه معاملات آزمایشی</h2><p>ذخیره دائمی در دیتابیس، اختصاصی برای حساب واردشده</p></div><span class="tag">NO REAL ORDERS</span></div>
