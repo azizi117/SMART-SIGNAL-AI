@@ -317,16 +317,20 @@ async function checkTrackedSignals(intervalFilter='all'){
     '🤖 <b>SMART SIGNAL AI</b>',
     '',
     label,
-    '💎 <b>'+escapeHtml(s.symbol)+'</b>  ·  '+(s.side==='BUY'?'🟢 <b>BUY | خرید</b>':'🔴 <b>SELL | فروش</b>'),
-    '━━━━━━━━━━━━━━',
-    '📥 قیمت ورود: <code>'+price(s.entry)+'</code>',
-    '📤 قیمت خروج: <code>'+price(exitPrice)+'</code>',
-    '📊 تغییر معامله: <b>'+signedPercent(pnlPct)+'</b>',
-    '━━━━━━━━━━━━━━',
-    '🕰️ زمان ثبت نتیجه: <code>'+iranTime(exitTime)+'</code>',
     '',
-    isForexOneMinute?'⏱️ مبنای نتیجه: بسته‌شدن اولین کندل کامل یک‌دقیقه‌ای پس از سیگنال.':'⏱️ مبنای نتیجه: لمس حد سود یا حد ضرر در کندل '+escapeHtml(s.interval||'10m')+'.',
-    'ℹ️ کارمزد و لغزش قیمت محاسبه نشده است.'
+    '💎 <b>'+escapeHtml(s.symbol)+'</b> · '+(s.side==='BUY'?'🟢 <b>BUY | خرید</b>':'🔴 <b>SELL | فروش</b>'),
+    '',
+    '━━━━━━━━━━━━━━',
+    '📥 قیمت ورود',
+    '<pre>'+price(s.entry)+'</pre>',
+    '📤 قیمت خروج',
+    '<pre>'+price(exitPrice)+'</pre>',
+    '📊 تغییر معامله',
+    '<b>'+signedPercent(pnlPct)+'</b>',
+    '',
+    '━━━━━━━━━━━━━━',
+    '🕰️ زمان ثبت نتیجه',
+    '<pre>'+iranTime(exitTime)+'</pre>'
    ].join('\\n');
    try{
     await sendReply(s.messageId,reply);
