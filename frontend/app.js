@@ -137,10 +137,29 @@ async function calculateRisk(){
  finally{button.disabled=false}
 }
 
-$('proAnalyze').addEventListener('click',runProAnalysis);$('runBacktest').addEventListener('click',runBacktest);$('calcRisk').addEventListener('click',calculateRisk);
+
+async function refreshTelegram(){
+ const state=$('telegramState'),bot=$('telegramBotStatus'),channel=$('telegramChannelStatus'),score=$('telegramMinScore'),message=$('telegramMessage');
+ try{
+  const d=await api('/telegram/status');
+  bot.textContent=d.botConfigured?'توکن ثبت شده':'نیازمند توکن';
+  channel.textContent=d.channelConfigured?'شناسه ثبت شده':'نیازمند شناسه کانال';
+  score.textContent=d.minScore+'/100';
+  state.textContent=d.enabled?'ارسال خودکار فعال':d.configured?'تنظیم شده ولی غیرفعال':'نیازمند تنظیمات';
+  state.classList.toggle('auth-on',d.enabled);
+  message.textContent=d.enabled?'اتصال پیکربندی شده است. برای بررسی نهایی پیام آزمایشی ارسال کن.':'در Render باید TELEGRAM_BOT_TOKEN و TELEGRAM_CHAT_ID ثبت شوند و TELEGRAM_ENABLED برابر true باشد.';
+ }catch(e){state.textContent='خطا';message.textContent=e.message}
+}
+async function testTelegram(){
+ const button=$('telegramTest'),message=$('telegramMessage');button.disabled=true;button.textContent='در حال ارسال…';
+ try{await api('/telegram/test',{method:'POST'});message.textContent='پیام آزمایشی با موفقیت به کانال ارسال شد.'}
+ catch(e){message.textContent=e.message}
+ finally{button.disabled=false;button.textContent='ارسال پیام آزمایشی'}
+}
+\n$('telegramRefresh').addEventListener('click',refreshTelegram);$('telegramTest').addEventListener('click',testTelegram);\n$('proAnalyze').addEventListener('click',runProAnalysis);$('runBacktest').addEventListener('click',runBacktest);$('calcRisk').addEventListener('click',calculateRisk);
 $('access-login').addEventListener('click',authAction);$('auth-code').addEventListener('keydown',e=>{if(e.key==='Enter')authAction()});
 $('sign-out').addEventListener('click',async()=>{try{await api('/access/logout',{method:'POST'})}finally{isAuthenticated=false;renderAuth();setAuthMessage('از پنل خارج شدید.')}});
 $('scan').addEventListener('click',scan);$('marketScan').addEventListener('click',scanMarkets);$('refresh').addEventListener('click',()=>{health();scan();history()});$('symbol').addEventListener('keydown',e=>{if(e.key==='Enter')scan()});$('paper-open').addEventListener('click',async()=>{if(!latest||latest.side==='WAIT'||!isAuthenticated)return;const b=$('paper-open');b.disabled=true;try{await api('/paper',{method:'POST',body:JSON.stringify({symbol:latest.symbol,side:latest.side,entry:latest.entry,stopLoss:latest.stopLoss,takeProfits:latest.takeProfits})});await history();b.textContent='معامله ذخیره شد'}catch(e){$('notice').textContent='ثبت معامله ناموفق بود: '+(e.message||'خطای ذخیره‌سازی');b.disabled=false}});
 async function health(){try{const h=await api('/health');setStatus('API متصل · '+h.mode+' · '+h.storage,true)}catch{setStatus('API در دسترس نیست')}}
 $('marketType').addEventListener('change',()=>{const symbol=$('symbol').value.trim().toUpperCase();if($('marketType').value==='futures'&&!symbol.includes('-SWAP-')&&/^[A-Z0-9]+USDT$/.test(symbol))$('symbol').value=symbol.replace(/USDT$/,'-SWAP-USDT');else if($('marketType').value==='spot')$('symbol').value=symbol.replace(/-SWAP-USDT$/,'USDT')});
-health();initAuth();
+health();initAuth();refreshTelegram();
