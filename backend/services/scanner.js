@@ -11,7 +11,7 @@ const JOB_TTL=30*60*1000;
 
 function snapshot(job){
  return {
-  id:job.id,status:job.status,marketType:job.marketType,interval:'10m',
+  id:job.id,status:job.status,marketType:job.marketType,interval:job.interval||'10m',
   scanned:job.completed,total:job.total,successful:job.results.length,failed:job.failed,
   percent:job.total?Math.round(job.completed/job.total*100):0,
   results:job.status==='completed'?job.results.sort((a,b)=>b.score-a.score).slice(0,100):[],
@@ -125,44 +125,47 @@ async function runForexJob(job){
  try{
   job.status='running';job.updatedAt=new Date().toISOString();
   const results=[];
+  const work=forex.PAIRS.flatMap(symbol=>['1m','10m'].map(interval=>({symbol,interval})));
+  job.total=work.length;
   let index=0;
   async function worker(){
-   while(index<forex.PAIRS.length){
-    const symbol=forex.PAIRS[index++];
+   while(index<work.length){
+    const item=work[index++];
     try{
-     const data=await forex.market(symbol,'10m',250);
+     const data=await forex.market(item.symbol,item.interval,250);
      const signal=analyze(data);
      const confidence=signal.side==='SELL'?100-signal.score:signal.score;
-     const item={...signal,symbol,marketType:'forex',assetClass:'FOREX',provider:'Twelve Data',interval:'10m',confidence,signalCandleTime:data.candles.at(-1).time};
-     results.push(item);
+     results.push({...signal,symbol:item.symbol,marketType:'forex',assetClass:'FOREX',provider:'Twelve Data',
+      interval:item.interval,confidence,signalCandleTime:data.candles.at(-1).time});
     }catch(error){
      job.failed++;
-     if(job.errors.length<30)job.errors.push({symbol,error:String(error.message||error).slice(0,160)});
+     if(job.errors.length<40)job.errors.push({symbol:item.symbol,interval:item.interval,error:String(error.message||error).slice(0,160)});
     }finally{job.completed++;job.updatedAt=new Date().toISOString();}
    }
   }
   await Promise.all(Array.from({length:3},worker));
   job.results=results.sort((a,b)=>b.confidence-a.confidence);
-  const selectedSignals=job.results.filter(x=>['BUY','SELL'].includes(x.side)&&x.confidence>=75).slice(0,2);
+  const selectedSignals=['1m','10m'].flatMap(interval=>
+   job.results.filter(x=>x.interval===interval&&['BUY','SELL'].includes(x.side)&&x.confidence>=75).slice(0,2)
+  );
   if(telegram.status().enabled&&telegram.marketIsEnabled('forex')){
    for(const signal of selectedSignals){
     try{
      const outbound={...signal,signalCreatedAt:new Date().toISOString()};
      const result=await telegram.publishSignal(outbound);
      if(result.sent&&result.messageId)telegram.trackSignal(outbound,result.messageId);
-     console.log('Telegram FOREX selected signal:',signal.symbol,signal.side,'confidence',signal.confidence,'sent',!!result.sent);
-    }catch(error){console.warn('Telegram FOREX delivery failed:',signal.symbol,String(error.message||error).slice(0,150));}
+     console.log('Telegram FOREX '+signal.interval+' selected signal:',signal.symbol,signal.side,'confidence',signal.confidence,'sent',!!result.sent);
+    }catch(error){console.warn('Telegram FOREX delivery failed:',signal.symbol,signal.interval,String(error.message||error).slice(0,150));}
    }
   }
-  job.selectedSignals=selectedSignals.map(x=>({symbol:x.symbol,side:x.side,confidence:x.confidence}));
+  job.selectedSignals=selectedSignals.map(x=>({symbol:x.symbol,side:x.side,interval:x.interval,confidence:x.confidence}));
   job.status='completed';job.updatedAt=new Date().toISOString();
-  console.log('FOREX scan completed:',job.id,'pairs',job.total,'signals',selectedSignals.length);
+  console.log('FOREX scan completed:',job.id,'pairs',forex.PAIRS.length,'timeframes 1m/10m','signals',selectedSignals.length);
  }catch(error){
   job.status='failed';job.error='اسکن فارکس ناموفق شد؛ کلید و سهمیه Twelve Data را بررسی کنید.';job.updatedAt=new Date().toISOString();
   console.warn('FOREX scan failed:',String(error.message||error).slice(0,180));
  }finally{if(activeJobId===job.id)activeJobId=null;}
 }
-
 async function startForexScan(){
  for(const [id,job] of jobs){if(Date.now()-new Date(job.createdAt).getTime()>JOB_TTL)jobs.delete(id);}
  if(activeJobId){
@@ -170,7 +173,7 @@ async function startForexScan(){
   if(current&&['queued','running'].includes(current.status))throw new Error('یک اسکن دیگر در حال اجراست؛ ابتدا منتظر پایان آن بمانید.');
  }
  if(!process.env.TWELVE_DATA_API_KEY)throw new Error('کلید Twelve Data در Render تنظیم نشده است.');
- const job={id:crypto.randomUUID(),status:'queued',marketType:'forex',total:forex.PAIRS.length,completed:0,failed:0,results:[],errors:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),error:null};
+ const job={id:crypto.randomUUID(),status:'queued',marketType:'forex',total:forex.PAIRS.length*2,completed:0,failed:0,results:[],errors:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),error:null};
  jobs.set(job.id,job);activeJobId=job.id;
  setImmediate(()=>runForexJob(job));
  return snapshot(job);
