@@ -10,7 +10,7 @@ const JOB_TTL=30*60*1000;
 
 function snapshot(job){
  return {
-  id:job.id,status:job.status,marketType:job.marketType,interval:'1h',
+  id:job.id,status:job.status,marketType:job.marketType,interval:'10m',
   scanned:job.completed,total:job.total,successful:job.results.length,failed:job.failed,
   percent:job.total?Math.round(job.completed/job.total*100):0,
   results:job.status==='completed'?job.results.sort((a,b)=>b.score-a.score).slice(0,100):[],
@@ -35,7 +35,7 @@ async function runJob(job,selected){
     if(current>=selected.length)return;
     const item=selected[current];
     try{
-     const data=await market(item.symbol,'1h',100,item.marketType);
+     const data=await market(item.symbol,'10m',100,item.marketType);
      const signal=analyze(data);
      const enriched={...signal,marketType:item.marketType,change24h:tickerMaps.get(item.marketType)?.get(item.symbol)??null};
      enriched.signalCandleTime=data.candles.at(-1).time;
@@ -62,13 +62,13 @@ async function runJob(job,selected){
     try{
      const [multi,historical]=await Promise.all([
       analyzeMulti(candidate.symbol,candidate.marketType),
-      backtest(candidate.symbol,'1h',candidate.marketType)
+      backtest(candidate.symbol,'10m',candidate.marketType)
      ]);
      if(multi.side!==candidate.side||multi.consensus<35||historical.tradeCount<10||historical.netR<=0)continue;
      const rank=historical.winRate*0.6+multi.consensus*0.25+candidate.baseConfidence*0.15;
      evaluated.push({...candidate,score:candidate.score,confidence:Math.round(candidate.baseConfidence),rankScore:Number(rank.toFixed(2)),
       historicalWinRate:historical.winRate,historicalTrades:historical.tradeCount,
-      historicalNetR:historical.netR,consensus:multi.consensus,interval:'1h'});
+      historicalNetR:historical.netR,consensus:multi.consensus,interval:'10m'});
     }catch(error){console.warn('Candidate validation failed:',candidate.symbol,String(error.message||error).slice(0,120));}
    }
   }
