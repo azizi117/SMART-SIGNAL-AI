@@ -174,6 +174,7 @@ async function waitForScan(jobId){
 async function runAutomaticScan(){
  if(autoScanStarting)return;
  autoScanStarting=true;
+ runtimeHealth.lastAutoScanAttemptAt=Date.now();
  let nextDelay=AUTO_SCAN_INTERVAL_MS;
  try{
   const state=telegram.status();
@@ -190,13 +191,25 @@ async function runAutomaticScan(){
    job=marketName==='forex'?await startForexScan():await startScan('both');
    console.log('Automatic '+marketName.toUpperCase()+' scan started:',job.id,job.status);
    const finished=await waitForScan(job.id);
-   if(finished)console.log('Automatic '+marketName.toUpperCase()+' scan finished:',job.id,finished.status,'signals',finished.successful);
-   else nextDelay=5000;
+   if(finished){
+    console.log('Automatic '+marketName.toUpperCase()+' scan finished:',job.id,finished.status,'signals',finished.successful);
+    if(finished.status==='failed'){
+     runtimeHealth.lastError=finished.error||'Automatic scan failed';
+     await telegram.notifyAdmin('اسکن خودکار '+marketName.toUpperCase()+' ناموفق شد: '+runtimeHealth.lastError,'scan-'+marketName);
+    }
+   }else{
+    nextDelay=5000;
+    runtimeHealth.lastError='Automatic scan wait timed out: '+job.id;
+    await telegram.notifyAdmin(runtimeHealth.lastError,'scan-timeout');
+   }
   }
  }catch(error){
-  console.warn('Automatic market scan could not start:',String(error.message||error).slice(0,180));
+  runtimeHealth.lastError=String(error.message||error).slice(0,180);
+  console.warn('Automatic market scan could not start:',runtimeHealth.lastError);
+  await telegram.notifyAdmin('شروع اسکن خودکار ناموفق شد: '+runtimeHealth.lastError,'scan-start');
   nextDelay=15000;
  }finally{
+  runtimeHealth.lastAutoScanCompletedAt=Date.now();
   autoScanStarting=false;
   autoScanTimer=setTimeout(runAutomaticScan,nextDelay);
   autoScanTimer.unref?.();
