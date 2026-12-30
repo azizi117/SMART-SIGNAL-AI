@@ -13,15 +13,17 @@ async function analyzeMulti(symbol,marketType='spot'){
  const side=weighted>=0.35?'BUY':weighted<=-0.35?'SELL':'WAIT';
  const consensus=Math.round(Math.abs(weighted)*100);
  const base=frames.find(f=>f.interval==='1h');
- const sideValue=side==='BUY'?1:side==='SELL'?-1:0;\n const aligned=frames.filter(f=>direction(f)===sideValue&&side!=='WAIT').length;
+ const sideValue=side==='BUY'?1:side==='SELL'?-1:0;
+ const aligned=frames.filter(f=>direction(f)===sideValue&&side!=='WAIT').length;
  const reasons=[
   'هم‌جهتی تایم‌فریم‌ها: '+aligned+' از 3',
   ...frames.map(f=>f.interval+' · '+f.side+' · امتیاز '+f.score)
  ];
  return {
   symbol,marketType,side,consensus,score:Math.round((base.score*0.55)+(consensus*0.45)),
-  entry:base.entry,stopLoss:base.stopLoss,takeProfits:base.takeProfits,
-  riskReward:base.riskReward,price:base.price,frames:frames.map(f=>({
+  entry:base.price,stopLoss:side==='BUY'?base.price-Math.max(base.atr||0,base.price*.008,Math.abs(base.price-(base.ema21||base.price))*.8):side==='SELL'?base.price+Math.max(base.atr||0,base.price*.008,Math.abs(base.price-(base.ema21||base.price))*.8):null,
+  takeProfits:side==='WAIT'?[]:[1,2,3,4,5].map(n=>side==='BUY'?base.price+Math.max(base.atr||0,base.price*.008,Math.abs(base.price-(base.ema21||base.price))*.8)*n:base.price-Math.max(base.atr||0,base.price*.008,Math.abs(base.price-(base.ema21||base.price))*.8)*n),
+  riskReward:side==='WAIT'?null:[1,2,3,4,5],price:base.price,frames:frames.map(f=>({
    interval:f.interval,side:f.side,score:f.score,rsi:f.rsi,weight:f.weight
   })),reasons,createdAt:new Date().toISOString(),mode:'MULTI_TIMEFRAME_RULE_BASED_PAPER_ONLY',
   notice:'هم‌گرایی چندتایم‌فریمی قانون‌محور است؛ AI آموزش‌دیده یا تضمین سود نیست.'
