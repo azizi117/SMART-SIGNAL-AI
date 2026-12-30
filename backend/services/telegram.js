@@ -306,6 +306,7 @@ async function checkTrackedSignals(intervalFilter='all'){
  if(outcomes.length){
   for(const item of outcomes){
    const {id,s,outcome,exitPrice,exitTime,pnlPct}=item;
+   const isForexOneMinute=(s.marketType==='forex'||s.assetClass==='FOREX')&&s.interval==='1m';
    const label=outcome==='WIN'?'🏆 <b>نتیجه معامله: سود | WIN</b>':outcome==='DRAW'?'➖ <b>نتیجه معامله: مساوی | DRAW</b>':'🛑 <b>نتیجه معامله: ضرر | LOSS</b>';
    const reply=[
     label,
