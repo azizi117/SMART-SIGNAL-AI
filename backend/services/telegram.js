@@ -16,22 +16,50 @@ function status(){
 function escapeHtml(value){
  return String(value??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 }
+function iranTime(){
+ return new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn',{
+  timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',
+  hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
+ }).format(new Date());
+}
+function faNumber(value){
+ return new Intl.NumberFormat('fa-IR',{maximumFractionDigits:1}).format(Number(value)||0);
+}
 function formatSignal(s){
- const buy=s.side==='BUY',emoji=buy?'🟢':'🔴';
+ const buy=s.side==='BUY';
+ const probability=s.ai?.probabilityUp;
+ const risk=s.riskLevel||s.risk||'متوسط';
+ const targets=Array.isArray(s.takeProfits)?s.takeProfits.slice(0,3):[];
  const lines=[
-  emoji+' <b>SMART SIGNAL AI PRO</b>',
-  '<b>'+ (buy?'BUY / خرید':'SELL / فروش')+'</b> · <code>'+escapeHtml(s.symbol)+'</code>',
-  'بازار: '+(s.marketType==='futures'?'فیوچرز USDT-M':'اسپات')+' · تایم‌فریم: '+escapeHtml(s.interval||'1h'),
-  'امتیاز: <b>'+Number(s.score||0)+'/100</b>',
-  'ورود: <code>'+escapeHtml(s.entry)+'</code>',
-  'حد ضرر: <code>'+escapeHtml(s.stopLoss)+'</code>',
-  ...(Array.isArray(s.takeProfits)?s.takeProfits.map((x,i)=>'هدف '+(i+1)+': <code>'+escapeHtml(x)+'</code>'):[]),
-  'RSI: '+(Number.isFinite(Number(s.rsi))?Number(s.rsi).toFixed(2):'—'),
+  '🤖 <b>SMART SIGNAL AI</b>',
+  '🚀 <b>PRO</b>',
   '',
-  '⚠️ فقط سیگنال آزمایشی؛ بدون اجرای سفارش. سود تضمین‌شده نیست.',
-  'زمان: '+new Date().toISOString()
+  buy?'### 🟢 <b>BUY | خرید</b>':'### 🔴 <b>SELL | فروش</b>',
+  '',
+  '💎 <b>'+escapeHtml(s.symbol)+'</b>',
+  '',
+  '📊 '+(s.marketType==='futures'?'فیوچرز USDT-M':'اسپات')+' · ⏱ تایم‌فریم '+escapeHtml(s.interval||'۱ ساعته'),
+  '',
+  '💰 <b>مدیریت معامله</b>',
+  '',
+  '🎯 ورود: <code>'+escapeHtml(s.entry)+'</code>',
+  '',
+  '🛑 حد ضرر: <code>'+escapeHtml(s.stopLoss)+'</code>',
+  '',
+  ...(targets[0]!==undefined?['🥇 هدف اول: <code>'+escapeHtml(targets[0])+'</code>','']:[]),
+  ...(targets[1]!==undefined?['🥈 هدف دوم: <code>'+escapeHtml(targets[1])+'</code>','']:[]),
+  ...(targets[2]!==undefined?['🥉 هدف سوم: <code>'+escapeHtml(targets[2])+'</code>','']:[]),
+  '🧠 <b>تحلیل هوشمند</b>',
+  '',
+  '⭐ قدرت سیگنال: <b>'+faNumber(s.score)+'٪</b>',
+  '',
+  '📈 احتمال رشد: <b>'+(probability!==undefined?faNumber(probability):'—')+'٪</b>',
+  '',
+  '🛡️ ریسک: <b>'+escapeHtml(risk)+'</b>',
+  '',
+  '🕰️ زمان ایران 🇮🇷 <code>'+iranTime()+'</code>'
  ];
- return lines.join('\n');
+ return lines.join('\\n');
 }
 function chartConfig(signal){
  const values=[Number(signal.entry),Number(signal.stopLoss),...(Array.isArray(signal.takeProfits)?signal.takeProfits.slice(0,3).map(Number):[])];
