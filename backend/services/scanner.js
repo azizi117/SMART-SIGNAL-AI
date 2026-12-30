@@ -137,7 +137,7 @@ async function runForexJob(job){
     try{
      const data=await forex.market(item.symbol,item.interval,250);
      const signal=analyze(data);
-     const confidence=signal.side==='SELL'?100-signal.score:signal.score;
+     const confidence=Number(signal.confidence??signal.score);
      results.push({...signal,symbol:item.symbol,marketType:'forex',assetClass:'FOREX',provider:'Twelve Data',
       interval:item.interval,confidence,signalCandleTime:data.candles.at(-1).time});
     }catch(error){
