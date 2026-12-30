@@ -323,8 +323,12 @@ async function checkTrackedSignals(intervalFilter='all'){
    }else{
     data=await signalMarket(s,80);
    }
-   const firstEligibleTime=isToobitFutures10m?Number(s.signalCandleTime)+600000:0;
-   const fresh=data.candles.filter(k=>k.time>s.lastCandleTime&&k.time>=firstEligibleTime&&k.time+60000<=Date.now()-1500);
+   const futuresSignalAt=Date.parse(s.signalCreatedAt)||0;
+   const futuresExitAt=isToobitFutures10m&&futuresSignalAt?futuresSignalAt+5*60*1000:0;
+   const firstFullMinuteAt=isToobitFutures10m&&futuresSignalAt?Math.ceil(futuresSignalAt/60000)*60000:0;
+   const fresh=data.candles.filter(k=>k.time>s.lastCandleTime&&
+    (!isToobitFutures10m||!futuresSignalAt||k.time>=firstFullMinuteAt)&&
+    k.time+60000<=Date.now()-1500);
    if(!fresh.length)continue;
    checked++;
    let outcome=null,exitPrice=null,exitTime=null;
@@ -340,8 +344,18 @@ async function checkTrackedSignals(intervalFilter='all'){
      const stopHit=s.side==='BUY'?bar.low<=s.stopLoss:bar.high>=s.stopLoss;
      const target=Number(s.takeProfits?.[0]);
      const targetHit=Number.isFinite(target)&&(s.side==='BUY'?bar.high>=target:bar.low<=target);
-     if(stopHit){outcome='LOSS';exitPrice=Number(s.stopLoss);exitTime=bar.time;break;}
-     if(targetHit){outcome='WIN';exitPrice=target;exitTime=bar.time;break;}
+     if(stopHit){outcome='LOSS';exitPrice=Number(s.stopLoss);exitTime=bar.time+60000;break;}
+     if(targetHit){outcome='WIN';exitPrice=target;exitTime=bar.time+60000;break;}
+     // Toobit 10m signals expire five minutes after the signal was published.
+     // If neither SL nor TP was hit, settle at the first fully closed 1m candle
+     // whose close reaches the five-minute deadline.
+     if(isToobitFutures10m&&futuresExitAt&&bar.time+60000>=futuresExitAt){
+      exitPrice=Number(bar.close);
+      exitTime=bar.time+60000;
+      const pnl=(exitPrice-Number(s.entry))*(s.side==='BUY'?1:-1);
+      outcome=Math.abs(pnl)<1e-12?'DRAW':pnl>0?'WIN':'LOSS';
+      break;
+     }
     }
    }
    if(outcome){
