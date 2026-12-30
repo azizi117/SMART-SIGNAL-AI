@@ -52,7 +52,7 @@ async function personalTradesRpc(payload){
  if(!base||!key||!secret)throw new Error('ذخیره‌سازی دیتابیس هنوز پیکربندی نشده است.');
  const payloadJson=JSON.stringify(payload);
  const signature=crypto.createHmac('sha256',secret).update(payloadJson).digest('hex');
- const response=await fetch(base.replace(/\\/$/,'')+'/rest/v1/rpc/personal_trades_api',{
+ const response=await fetch((base.endsWith('/')?base.slice(0,-1):base)+'/rest/v1/rpc/personal_trades_api',{
   method:'POST',headers:{apikey:key,'content-type':'application/json'},
   body:JSON.stringify({payload_json:payloadJson,signature}),signal:AbortSignal.timeout(12000)
  });
