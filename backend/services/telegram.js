@@ -206,7 +206,7 @@ function publishSignal(signal){
  const c=config();
  const confidence=signal?.side==='SELL'?100-Number(signal.score):Number(signal?.score);
  if(!c.enabled||!c.token||!c.chatId||!marketIsEnabled(signal?.marketType==='forex'||signal?.assetClass==='FOREX'?'forex':'futures')||!signal||!['BUY','SELL'].includes(signal.side)||!Number.isFinite(confidence)||confidence<c.minScore)return Promise.resolve({sent:false,reason:'filtered'});
- const key=signal.symbol+'|'+signal.marketType+'|'+signal.side;
+ const key=signal.symbol+'|'+signal.marketType+'|'+(signal.interval||'10m')+'|'+signal.side;
  const now=Date.now();
  for(const [k,t] of sent)if(now-t>DEDUP_MS)sent.delete(k);
  if(sent.has(key)&&now-sent.get(key)<DEDUP_MS)return Promise.resolve({sent:false,reason:'duplicate'});
@@ -298,7 +298,7 @@ async function checkTrackedSignals(){
     '🎯 ورود: <code>'+price(s.entry)+'</code>  |  خروج: <code>'+price(exitPrice)+'</code>',
     '📈 تغییر قیمت: <b>'+faNumber(pnlPct)+'٪</b>',
     '🕰️ زمان نتیجه: <code>'+iranTime(exitTime)+'</code>',
-    '⚠️ نتیجه بر اساس لمس قیمت در کندل ۱۰ دقیقه‌ای است؛ کارمزد و لغزش لحاظ نشده است.'
+    '⚠️ نتیجه بر اساس لمس قیمت در کندل '+escapeHtml(s.interval||'10m')+' محاسبه شده است؛ کارمزد و لغزش لحاظ نشده است.'
    ].join('\n');
    try{
     await sendReply(s.messageId,reply);
