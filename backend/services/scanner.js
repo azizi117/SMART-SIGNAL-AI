@@ -126,7 +126,7 @@ async function runForexJob(job){
   job.status='running';job.updatedAt=new Date().toISOString();
   const results=[];
   const enabledIntervals=[];
-  if(telegram.marketIsEnabled('pocketoption'))enabledIntervals.push('1m');
+  if(telegram.marketIsEnabled('forex1m'))enabledIntervals.push('1m');
   if(telegram.marketIsEnabled('forex'))enabledIntervals.push('10m');
   const work=forex.PAIRS.flatMap(symbol=>enabledIntervals.map(interval=>({symbol,interval})));
   job.total=work.length;
