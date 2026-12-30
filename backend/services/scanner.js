@@ -1,7 +1,8 @@
 const crypto=require('crypto');
 const {market,exchangeInfo,ticker24h}=require('./market');
 const {analyze}=require('../../engine/analyzer');
-const {publishSignal}=require('./telegram');
+const telegram=require('./telegram');
+const {analyzeMulti,backtest}=require('./pro');
 
 const jobs=new Map();
 let activeJobId=null;
@@ -37,8 +38,8 @@ async function runJob(job,selected){
      const data=await market(item.symbol,'1h',100,item.marketType);
      const signal=analyze(data);
      const enriched={...signal,marketType:item.marketType,change24h:tickerMaps.get(item.marketType)?.get(item.symbol)??null};
+     enriched.signalCandleTime=data.candles.at(-1).time;
      job.results.push(enriched);
-     publishSignal(enriched).catch(e=>console.warn('Telegram signal delivery failed:',e.message));
     }catch(e){
      job.failed++;
      if(job.errors.length<200)job.errors.push({symbol:item.symbol,marketType:item.marketType,error:String(e.message||'Market data error').slice(0,160)});
@@ -50,6 +51,41 @@ async function runJob(job,selected){
   }
   await Promise.all(Array.from({length:5},worker));
   job.results.sort((a,b)=>b.score-a.score);
+  const shortlist=job.results.filter(x=>x.side==='BUY'||x.side==='SELL')
+   .map(x=>({...x,baseConfidence:x.side==='BUY'?x.score:100-x.score}))
+   .filter(x=>x.baseConfidence>=70).sort((a,b)=>b.baseConfidence-a.baseConfidence).slice(0,12);
+  const evaluated=[];
+  let cursor=0;
+  async function evaluateWorker(){
+   while(cursor<shortlist.length){
+    const candidate=shortlist[cursor++];
+    try{
+     const [multi,historical]=await Promise.all([
+      analyzeMulti(candidate.symbol,candidate.marketType),
+      backtest(candidate.symbol,'1h',candidate.marketType)
+     ]);
+     if(multi.side!==candidate.side||multi.consensus<35||historical.tradeCount<10||historical.netR<=0)continue;
+     const rank=historical.winRate*0.6+multi.consensus*0.25+candidate.baseConfidence*0.15;
+     evaluated.push({...candidate,score:Math.round(candidate.baseConfidence),rankScore:Number(rank.toFixed(2)),
+      historicalWinRate:historical.winRate,historicalTrades:historical.tradeCount,
+      historicalNetR:historical.netR,consensus:multi.consensus,interval:'1h'});
+    }catch(error){console.warn('Candidate validation failed:',candidate.symbol,String(error.message||error).slice(0,120));}
+   }
+  }
+  await Promise.all(Array.from({length:3},evaluateWorker));
+  evaluated.sort((a,b)=>b.rankScore-a.rankScore);
+  const selectedSignals=evaluated.slice(0,2);
+  if(telegram.status().enabled){
+   for(const signal of selectedSignals){
+    try{
+     const result=await telegram.publishSignal(signal);
+     if(result.sent&&result.messageId)telegram.trackSignal(signal,result.messageId);
+     console.log('Telegram selected signal:',signal.symbol,signal.side,'historical win rate',signal.historicalWinRate,'sent',!!result.sent);
+    }catch(error){console.warn('Telegram signal delivery failed:',signal.symbol,String(error.message||error).slice(0,160));}
+   }
+  }
+  await telegram.checkTrackedSignals();
+  job.selectedSignals=selectedSignals.map(x=>({symbol:x.symbol,side:x.side,rankScore:x.rankScore,backtestWinRate:x.historicalWinRate,backtestTrades:x.historicalTrades,consensus:x.consensus}));
   job.status='completed';job.updatedAt=new Date().toISOString();
  }catch(e){
   job.status='failed';job.error='اسکن بازار ناموفق شد؛ منبع داده را بررسی کنید.';job.updatedAt=new Date().toISOString();
