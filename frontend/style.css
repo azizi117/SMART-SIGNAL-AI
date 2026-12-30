@@ -65,3 +65,12 @@ body:not(.authenticated) .auth-panel{width:100%;margin:0;padding:24px}
 .pro-frame{display:flex;justify-content:space-between;gap:8px;padding:9px;background:#191a1e;border-radius:6px;font-size:11px}
 .pro-frame span:last-child{color:var(--gold2)}
 @media(max-width:760px){.pro-grid{grid-template-columns:1fr}.risk-fields{grid-template-columns:1fr 1fr}.pro-result-grid{grid-template-columns:1fr 1fr}}
+
+/* Telegram channel panel */
+.telegram-info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.telegram-info>div{background:#101114;border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.telegram-info small,.telegram-info b{display:block}
+.telegram-info small{color:var(--muted);font-size:11px;margin-bottom:7px}
+.telegram-info b{font-size:13px;color:var(--gold2);overflow-wrap:anywhere}
+.telegram-actions{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:10px}
+@media(max-width:600px){.telegram-info{grid-template-columns:1fr}}
