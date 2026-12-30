@@ -6,6 +6,8 @@ const pocketSent=new Map();
 const pending=new Map();
 // Throttle 1m outcome lookups per symbol to stay within Twelve Data API credits.
 const forexOneMinuteResultAttempts=new Map();
+// Throttle Toobit 1m candles used to detect 10m futures stop/target hits promptly.
+const toobitFuturesResultAttempts=new Map();
 let queue=Promise.resolve();
 let runtimeEnabled=null;
 const marketEnabled={forex:true,futures:true,forex1m:true,pocketoption:false};
@@ -285,12 +287,14 @@ async function checkTrackedSignals(intervalFilter='all'){
  let checked=0,closed=0;
  const outcomes=[];
  const oneMinuteDataBySymbol=new Map();
+ const toobitDataBySymbol=new Map();
  for(const [id,s] of [...pending]){
   const isForexOneMinute=(s.marketType==='forex'||s.assetClass==='FOREX')&&s.interval==='1m';
   if(intervalFilter==='1m'&&!isForexOneMinute)continue;
   if(intervalFilter==='other'&&isForexOneMinute)continue;
   try{
    let data;
+   const isToobitFutures10m=s.marketType==='futures'&&s.interval==='10m';
    if(isForexOneMinute){
     // Wait until the first post-signal 1m candle has had time to close and publish.
     if(Date.now()<s.lastCandleTime+65000)continue;
@@ -304,10 +308,23 @@ async function checkTrackedSignals(intervalFilter='all'){
      oneMinuteDataBySymbol.set(s.symbol,request);
      data=await request;
     }
+   }else if(isToobitFutures10m){
+    // Use closed 1m Toobit futures candles so a 10m signal's SL/TP is not missed between 10m checks.
+    if(toobitDataBySymbol.has(s.symbol)){
+     data=await toobitDataBySymbol.get(s.symbol);
+    }else{
+     const lastAttempt=toobitFuturesResultAttempts.get(s.symbol)||0;
+     if(Date.now()-lastAttempt<20000)continue;
+     toobitFuturesResultAttempts.set(s.symbol,Date.now());
+     const request=market(s.symbol,'1m',120,'futures');
+     toobitDataBySymbol.set(s.symbol,request);
+     data=await request;
+    }
    }else{
     data=await signalMarket(s,80);
    }
-   const fresh=data.candles.filter(k=>k.time>s.lastCandleTime);
+   const firstEligibleTime=isToobitFutures10m?Number(s.signalCandleTime)+600000:0;
+   const fresh=data.candles.filter(k=>k.time>s.lastCandleTime&&k.time>=firstEligibleTime&&k.time+60000<=Date.now()-1500);
    if(!fresh.length)continue;
    checked++;
    let outcome=null,exitPrice=null,exitTime=null;
