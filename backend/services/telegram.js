@@ -16,22 +16,38 @@ function status(){
 function escapeHtml(value){
  return String(value??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 }
+function iranTime(){
+ return new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn',{
+  timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',
+  hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
+ }).format(new Date());
+}
 function formatSignal(s){
  const buy=s.side==='BUY',emoji=buy?'🟢':'🔴';
  const lines=[
-  emoji+' <b>SMART SIGNAL AI PRO</b>',
-  '<b>'+ (buy?'BUY / خرید':'SELL / فروش')+'</b> · <code>'+escapeHtml(s.symbol)+'</code>',
-  'بازار: '+(s.marketType==='futures'?'فیوچرز USDT-M':'اسپات')+' · تایم‌فریم: '+escapeHtml(s.interval||'1h'),
-  'امتیاز: <b>'+Number(s.score||0)+'/100</b>',
-  'ورود: <code>'+escapeHtml(s.entry)+'</code>',
-  'حد ضرر: <code>'+escapeHtml(s.stopLoss)+'</code>',
-  ...(Array.isArray(s.takeProfits)?s.takeProfits.map((x,i)=>'هدف '+(i+1)+': <code>'+escapeHtml(x)+'</code>'):[]),
-  'RSI: '+(Number.isFinite(Number(s.rsi))?Number(s.rsi).toFixed(2):'—'),
-  ...(s.ai?.probabilityUp!==undefined?['احتمال رشد مدل: '+Number(s.ai.probabilityUp).toFixed(2)+'%']:[]),
-  ...(s.ai?.quality?.balancedAccuracy!==undefined?['دقت متوازن اعتبارسنجی: '+(Number(s.ai.quality.balancedAccuracy)*100).toFixed(1)+'%']:[]),
+  '━━━━━━━━━━━━━━━━━━',
+  '🤖 <b>SMART SIGNAL AI</b> <i>· PRO ALERT</i>',
+  '━━━━━━━━━━━━━━━━━━',
+  emoji+' <b>'+(buy?'BUY | سیگنال خرید':'SELL | سیگنال فروش')+'</b>',
+  '💎 نماد: <code>'+escapeHtml(s.symbol)+'</code>',
+  '📊 بازار: '+(s.marketType==='futures'?'فیوچرز USDT-M':'اسپات')+'  |  ⏱ تایم‌فریم: '+escapeHtml(s.interval||'1h'),
   '',
-  '⚠️ فقط سیگنال آزمایشی؛ بدون اجرای سفارش. سود تضمین‌شده نیست.',
-  'زمان: '+new Date().toISOString()
+  '💰 <b>مدیریت معامله</b>',
+  '▫️ ورود: <code>'+escapeHtml(s.entry)+'</code>',
+  '🛑 حد ضرر: <code>'+escapeHtml(s.stopLoss)+'</code>',
+  ...(Array.isArray(s.takeProfits)?s.takeProfits.map((x,i)=>'🎯 هدف '+(i+1)+': <code>'+escapeHtml(x)+'</code>'):[]),
+  '',
+  '🧠 <b>تحلیل هوشمند</b>',
+  '⭐ امتیاز سیگنال: <b>'+Number(s.score||0)+'/100</b>',
+  '📈 RSI: '+(Number.isFinite(Number(s.rsi))?Number(s.rsi).toFixed(2):'—'),
+  ...(s.ai?.probabilityUp!==undefined?['🧪 احتمال رشد مدل: '+Number(s.ai.probabilityUp).toFixed(2)+'%']:[]),
+  ...(s.ai?.quality?.balancedAccuracy!==undefined?['📋 دقت متوازن اعتبارسنجی: '+(Number(s.ai.quality.balancedAccuracy)*100).toFixed(1)+'%']:[]),
+  '',
+  '🕰 <b>زمان ایران 🇮🇷</b>',
+  '<code>'+iranTime()+'</code>',
+  '━━━━━━━━━━━━━━━━━━',
+  '⚠️ <i>آزمایشی و صرفاً جهت اطلاع؛ بدون اجرای سفارش واقعی و بدون تضمین سود.</i>',
+  '<b>SMART SIGNAL AI</b>'
  ];
  return lines.join('\n');
 }
