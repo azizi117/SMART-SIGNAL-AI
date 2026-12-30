@@ -57,7 +57,7 @@ function formatSignal(s){
   ...(targets[2]!==undefined?['🥉 هدف سوم: <code>'+price(targets[2])+'</code>','']:[]),
   '🧠 <b>تحلیل هوشمند</b>',
   '',
-  '⭐ قدرت سیگنال: <b>'+faNumber(s.score)+'٪</b>',
+  '⭐ قدرت سیگنال: <b>'+faNumber(s.side==='SELL'?100-Number(s.score):Number(s.score))+'٪</b>',
   '',
   '📈 احتمال رشد: <b>'+(probability!==undefined?faNumber(probability):'نامشخص')+'٪</b>',
   '',
@@ -152,7 +152,8 @@ async function sendText(text,{force=false}={}){
 }
 function publishSignal(signal){
  const c=config();
- if(!c.enabled||!c.token||!c.chatId||!signal||!['BUY','SELL'].includes(signal.side)||Number(signal.score)<c.minScore)return Promise.resolve({sent:false,reason:'filtered'});
+ const confidence=signal?.side==='SELL'?100-Number(signal.score):Number(signal?.score);
+ if(!c.enabled||!c.token||!c.chatId||!signal||!['BUY','SELL'].includes(signal.side)||!Number.isFinite(confidence)||confidence<c.minScore)return Promise.resolve({sent:false,reason:'filtered'});
  const key=signal.symbol+'|'+signal.marketType+'|'+signal.side;
  const now=Date.now();
  for(const [k,t] of sent)if(now-t>DEDUP_MS)sent.delete(k);
