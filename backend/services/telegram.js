@@ -8,12 +8,13 @@ const pending=new Map();
 const forexOneMinuteResultAttempts=new Map();
 let queue=Promise.resolve();
 let runtimeEnabled=null;
-const marketEnabled={forex:true,futures:true,pocketoption:false};
+const marketEnabled={forex:true,futures:true,forex1m:true,pocketoption:false};
 let controlOffset=0,controlPolling=false;
 const controlKeyboard={inline_keyboard:[
  [{text:'🟢 سیگنال فارکس روشن',callback_data:'market:forex:on'},{text:'🔴 سیگنال فارکس خاموش',callback_data:'market:forex:off'}],
  [{text:'🟢 سیگنال فیوچرز روشن',callback_data:'market:futures:on'},{text:'🔴 سیگنال فیوچرز خاموش',callback_data:'market:futures:off'}],
- [{text:'🟢 فارکس ۱ دقیقه‌ای (پاکت آپشن) روشن',callback_data:'market:pocketoption:on'},{text:'🔴 فارکس ۱ دقیقه‌ای (پاکت آپشن) خاموش',callback_data:'market:pocketoption:off'}]
+ [{text:'🟢 فارکس ۱ دقیقه‌ای روشن',callback_data:'market:forex1m:on'},{text:'🔴 فارکس ۱ دقیقه‌ای خاموش',callback_data:'market:forex1m:off'}],
+ [{text:'🟣 پاکت آپشن OTC روشن',callback_data:'market:pocketoption:on'},{text:'⚫ پاکت آپشن OTC خاموش',callback_data:'market:pocketoption:off'}]
 ]};
 let windowStarted=Date.now(),sentInWindow=0;
 const WINDOW_MS=10*60*1000,MAX_PER_WINDOW=10,DEDUP_MS=6*60*60*1000;
@@ -37,7 +38,7 @@ function setEnabled(value){
 function status(){
  const c=config();
  return {configured:!!(c.token&&c.chatId),enabled:c.enabled&&!!(c.token&&c.chatId),
-  forexEnabled:marketEnabled.forex,futuresEnabled:marketEnabled.futures,pocketOptionEnabled:marketEnabled.pocketoption,
+  forexEnabled:marketEnabled.forex,forex1mEnabled:marketEnabled.forex1m,futuresEnabled:marketEnabled.futures,pocketOptionEnabled:marketEnabled.pocketoption,
   minScore:c.minScore,channelConfigured:!!c.chatId,botConfigured:!!c.token};
 }
 function escapeHtml(value){
@@ -213,7 +214,7 @@ function publishSignal(signal){
  const c=config();
  const confidence=signal?.side==='SELL'?100-Number(signal.score):Number(signal?.score);
  const isForex=signal?.marketType==='forex'||signal?.assetClass==='FOREX';
- const enabled=isForex?marketIsEnabled((signal?.interval||'10m')==='1m'?'pocketoption':'forex'):marketIsEnabled('futures');
+ const enabled=isForex?marketIsEnabled((signal?.interval||'10m')==='1m'?'forex1m':'forex'):marketIsEnabled('futures');
  if(!c.enabled||!c.token||!c.chatId||!enabled||!signal||!['BUY','SELL'].includes(signal.side)||!Number.isFinite(confidence)||confidence<c.minScore)return Promise.resolve({sent:false,reason:'filtered'});
  const key=signal.symbol+'|'+signal.marketType+'|'+(signal.interval||'10m')+'|'+signal.side;
  const now=Date.now();
@@ -381,7 +382,8 @@ function controlText(){
  return '⚙️ <b>مدیریت ارسال سیگنال‌ها</b>\n\n'+
   '💱 فارکس ۱۰ دقیقه‌ای: '+(marketEnabled.forex?'🟢 روشن':'🔴 خاموش')+'\n'+
   '🚀 فیوچرز توبیت ۱۰ دقیقه‌ای: '+(marketEnabled.futures?'🟢 روشن':'🔴 خاموش')+'\n'+
-  '🟣 فارکس ۱ دقیقه‌ای (دکمه پاکت آپشن): '+(marketEnabled.pocketoption?'🟢 روشن':'🔴 خاموش')+'\n\n'+
+  '🟣 فارکس ۱ دقیقه‌ای: '+(marketEnabled.forex1m?'🟢 روشن':'🔴 خاموش')+'\n'+
+  '🟪 پاکت آپشن OTC: '+(marketEnabled.pocketoption?'🟢 روشن':'🔴 خاموش')+'\n\n'
   'با دکمه‌های زیر هر بازار را جداگانه کنترل کن.';
 }
 async function sendControlMenu(chatId){
@@ -411,7 +413,7 @@ async function handleControlUpdate(update){
    await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'دسترسی غیرمجاز',show_alert:true});
    return;
   }
-  const match=/^market:(forex|futures|pocketoption):(on|off)$/.exec(callback.data||'');
+  const match=/^market:(forex|futures|forex1m|pocketoption):(on|off)$/.exec(callback.data||'');
   if(!match){await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'دکمه نامعتبر'});return;}
   setMarketEnabled(match[1],match[2]==='on');
   await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'وضعیت ذخیره شد'});
