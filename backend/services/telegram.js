@@ -95,9 +95,10 @@ function formatSignal(s){
   ...(targets[2]!==undefined?['🥉 هدف سوم: <code>'+price(targets[2])+'</code>','']:[]),
   '🧠 <b>تحلیل هوشمند</b>',
   '',
-  '⭐ قدرت سیگنال: <b>'+faNumber(s.side==='SELL'?100-Number(s.score):Number(s.score))+'٪</b>',
-  '',
-  '📈 احتمال رشد: <b>'+(probability!==undefined?faNumber(probability):'نامشخص')+'٪</b>',
+  '⭐ امتیاز هم‌جهتی: <b>'+faNumber(confidence)+' از ۱۰۰</b>',
+  '🧩 تأییدیه‌ها: <b>'+faNumber(s.agreementCount||strategyNames.length)+' از ۶</b>',
+  '🔎 استراتژی‌ها: <b>'+escapeHtml(strategyNames.join('، ')||'—')+'</b>',
+  '📈 احتمال موفقیت: <b>هنوز با بک‌تست معتبر تعیین نشده</b>',
   '',
   '🛡️ ریسک: <b>'+escapeHtml(risk)+'</b>',
   '',
@@ -214,7 +215,7 @@ async function sendText(text,{force=false}={}){
 }
 function publishSignal(signal){
  const c=config();
- const confidence=signal?.side==='SELL'?100-Number(signal.score):Number(signal?.score);
+ const confidence=Number(signal?.confidence??signal?.score);
  const isForex=signal?.marketType==='forex'||signal?.assetClass==='FOREX';
  const enabled=isForex?marketIsEnabled((signal?.interval||'10m')==='1m'?'forex1m':'forex'):marketIsEnabled('futures');
  if(!c.enabled||!c.token||!c.chatId||!enabled||!signal||!['BUY','SELL'].includes(signal.side)||!Number.isFinite(confidence)||confidence<c.minScore)return Promise.resolve({sent:false,reason:'filtered'});
