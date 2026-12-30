@@ -7,7 +7,7 @@ function direction(a){return a.side==='BUY'?1:a.side==='SELL'?-1:0;}
 
 async function analyzeMulti(symbol,marketType='spot'){
  const frames=await Promise.all(FRAMES.map(async f=>{
-  const data=await market(symbol,f.interval,160,marketType);
+  const data=await market(symbol,f.interval,f.interval==='1h'?500:160,marketType);
   return {...analyze(data),weight:f.weight,candles:data.candles};
  }));
  const weighted=frames.reduce((sum,f)=>sum+direction(f)*f.weight,0);
@@ -17,7 +17,7 @@ async function analyzeMulti(symbol,marketType='spot'){
  const ml=trainAndPredict(base.candles);
  const side=ml.ready&&ml.side===weightedSide?weightedSide:'WAIT';
  const sideValue=weightedSide==='BUY'?1:weightedSide==='SELL'?-1:0;
- const aligned=frames.filter(f=>direction(f)===sideValue&&side!=='WAIT').length;
+ const aligned=frames.filter(f=>direction(f)===sideValue&&weightedSide!=='WAIT').length;
  const reasons=[
   'هم‌جهتی تایم‌فریم‌ها: '+aligned+' از 3',
   'فیلتر یادگیری ماشین: '+ml.reason,
