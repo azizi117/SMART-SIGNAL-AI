@@ -1,0 +1,62 @@
+name: Sync Pocket Option secrets to Render
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync-pocketoption:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate secrets
+        shell: bash
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          OTCFEED_API_KEY: ${{ secrets.OTCFEED_API_KEY }}
+        run: |
+          set -euo pipefail
+          [[ -n "$RENDER_API_KEY" ]] || { echo "::error::Missing RENDER_API_KEY secret"; exit 1; }
+          [[ -n "$OTCFEED_API_KEY" ]] || { echo "::error::Missing OTCFEED_API_KEY secret"; exit 1; }
+
+      - name: Sync Pocket Option variables to Render
+        shell: bash
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          OTCFEED_API_KEY: ${{ secrets.OTCFEED_API_KEY }}
+          OTCFEED_PLAN: ${{ secrets.OTCFEED_PLAN || 'free' }}
+          RENDER_SERVICE_ID: srv-dcqg9bbl550s73bne2ug
+        run: |
+          set -euo pipefail
+          update_var() {
+            local key="$1"
+            local value="$2"
+            local payload
+            payload="$(jq -n --arg value "$value" '{value: $value}')"
+            curl --fail-with-body --silent --show-error \
+              --request PUT \
+              --url "https://api.render.com/v1/services/${RENDER_SERVICE_ID}/env-vars/${key}" \
+              --header "Authorization: Bearer ${RENDER_API_KEY}" \
+              --header "Accept: application/json" \
+              --header "Content-Type: application/json" \
+              --data "$payload" >/dev/null
+            echo "Updated ${key} on Render."
+          }
+          update_var OTCFEED_API_KEY "$OTCFEED_API_KEY"
+          update_var OTCFEED_PLAN "$OTCFEED_PLAN"
+
+      - name: Deploy Render service
+        shell: bash
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: srv-dcqg9bbl550s73bne2ug
+        run: |
+          set -euo pipefail
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --url "https://api.render.com/v1/services/${RENDER_SERVICE_ID}/deploys" \
+            --header "Authorization: Bearer ${RENDER_API_KEY}" \
+            --header "Accept: application/json" \
+            --header "Content-Type: application/json" \
+            --data '{}'
