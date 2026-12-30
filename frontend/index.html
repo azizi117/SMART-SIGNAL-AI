@@ -25,13 +25,12 @@
 <main class="main">
  <header class="topbar"><div><div class="eyebrow">INTELLIGENT MARKET TERMINAL</div><h1>داشبورد بازار</h1><p>تحلیل داده‌محور بازار رمزارز و مدیریت معاملات آزمایشی</p></div><div class="top-status"><i class="status-dot"></i><span id="api">در حال اتصال به سرویس…</span></div></header>
  <section id="account" class="panel auth-panel">
-  <div class="panel-heading"><div><span class="eyebrow">SECURE ACCOUNT</span><h2>حساب کاربری و فضای شخصی</h2><p id="auth-message">برای ذخیره امن معاملات، وارد حساب خود شوید یا ثبت‌نام کنید.</p></div><span id="auth-state" class="tag">مهمان</span></div>
+  <div class="panel-heading"><div><span class="eyebrow">PRIVATE ACCESS</span><h2>ورود به پنل شخصی</h2><p id="auth-message">برای ورود، رمز اختصاصی را وارد کنید.</p></div><span id="auth-state" class="tag">قفل</span></div>
   <div id="auth-form" class="auth-form">
-   <label class="symbol-input"><span>ایمیل</span><input id="auth-email" type="email" autocomplete="email" placeholder="name@example.com"></label>
-   <label class="symbol-input"><span>رمز عبور</span><input id="auth-password" type="password" autocomplete="current-password" minlength="8" placeholder="حداقل ۸ نویسه"></label>
-   <div class="auth-actions"><button id="sign-in" class="primary">ورود</button><button id="sign-up" class="ghost">ساخت حساب</button></div>
+   <label class="symbol-input"><span>رمز ورود</span><input id="auth-code" type="password" inputmode="numeric" autocomplete="current-password" placeholder="رمز اختصاصی"></label>
+   <div class="auth-actions"><button id="access-login" class="primary">ورود به پنل</button></div>
   </div>
-  <div id="auth-user" class="auth-user" hidden><span id="user-email"></span><button id="sign-out" class="ghost">خروج از حساب</button></div>
+  <div id="auth-user" class="auth-user" hidden><span>دسترسی شخصی فعال است</span><button id="sign-out" class="ghost">خروج از پنل</button></div>
  </section>
  <section id="dashboard" class="stats-grid">
   <article class="stat-card"><span>قیمت دارایی انتخابی</span><strong id="price">—</strong><small>USDT · Binance Spot</small></article>
