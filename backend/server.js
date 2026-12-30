@@ -5,7 +5,6 @@ const path=require('path');
 const {market}=require('./services/market');
 const {scanMarkets}=require('./services/scanner');
 const {analyze}=require('../engine/analyzer');
-const {store}=require('./services/store');
 const app=express();
 app.set('trust proxy',1);
 app.disable('x-powered-by');
@@ -34,13 +33,18 @@ app.use('/api',(req,res,next)=>{
  if(bucket.count>120){res.set('Retry-After','60');return res.status(429).json({error:'تعداد درخواست‌ها زیاد است؛ یک دقیقه دیگر تلاش کنید.'});}
  next();
 });
-app.get('/api/health',(req,res)=>res.json({ok:true,service:'SMART SIGNAL AI',mode:'PAPER_ONLY',storage:store.mode,uptimeSeconds:Math.floor(process.uptime()),time:new Date().toISOString()}));
+app.get('/api/config',(req,res)=>{
+ const url=process.env.SUPABASE_URL;
+ const key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY;
+ if(!url||!key)return res.status(503).json({error:'تنظیمات اتصال حساب کاربری هنوز کامل نشده است.'});
+ res.set('Cache-Control','no-store').json({supabaseUrl:url,supabaseKey:key});
+});
+app.get('/api/health',(req,res)=>res.json({ok:true,service:'SMART SIGNAL AI',mode:'PAPER_ONLY',storage:(process.env.SUPABASE_URL&&(process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY))?'supabase-authenticated':'not-configured',uptimeSeconds:Math.floor(process.uptime()),time:new Date().toISOString()}));
 app.get('/api/market/:symbol',async(req,res)=>{try{res.json(await market(req.params.symbol.toUpperCase(),req.query.interval||'1h'));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'دریافت داده بازار ناموفق بود'});}});
 app.get('/api/analyze/:symbol',async(req,res)=>{try{const data=await market(req.params.symbol.toUpperCase(),req.query.interval||'1h');res.json(analyze(data));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|حداقل ۳۰ کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'تحلیل انجام نشد؛ منبع داده بازار را بررسی کنید.'});}});
 app.get('/api/scan',async(req,res)=>{try{res.json(await scanMarkets(req.query.limit||10));}catch(e){res.status(502).json({error:'اسکن بازار ناموفق بود؛ منبع داده بازار را بررسی کنید.'});}});
-app.get('/api/paper',(req,res)=>res.json(store.list()));
-app.post('/api/paper',(req,res)=>{try{res.status(201).json(store.open(req.body));}catch(e){res.status(400).json({error:e.message});}});
-app.post('/api/paper/:id/close',(req,res)=>{try{res.json(store.close(req.params.id,req.body?.exitPrice));}catch(e){res.status(400).json({error:e.message});}});
+// Legacy in-memory trade endpoints are intentionally disabled. Trades use Supabase Auth + RLS in the browser.
+app.all('/api/paper*',(req,res)=>res.status(410).json({error:'ذخیره معاملات به حساب کاربری منتقل شده است؛ وارد حساب شوید.'}));
 app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'../frontend/index.html')));
 app.use((err,req,res,next)=>{
  if(res.headersSent)return next(err);

@@ -20,15 +20,24 @@
   <a href="#paper">◷ <span>معاملات آزمایشی</span></a>
   <a href="#method">✧ <span>روش تحلیل</span></a>
  </nav>
- <div class="side-bottom"><span class="live-dot"></span><span>نسخه آزمایشی فعال</span><small>SMART SIGNAL AI v1.0</small></div>
+ <div class="side-bottom"><span class="live-dot"></span><span>نسخه آزمایشی فعال</span><small>SMART SIGNAL AI v1.1</small></div>
 </aside>
 <main class="main">
  <header class="topbar"><div><div class="eyebrow">INTELLIGENT MARKET TERMINAL</div><h1>داشبورد بازار</h1><p>تحلیل داده‌محور بازار رمزارز و مدیریت معاملات آزمایشی</p></div><div class="top-status"><i class="status-dot"></i><span id="api">در حال اتصال به سرویس…</span></div></header>
+ <section id="account" class="panel auth-panel">
+  <div class="panel-heading"><div><span class="eyebrow">SECURE ACCOUNT</span><h2>حساب کاربری و فضای شخصی</h2><p id="auth-message">برای ذخیره امن معاملات، وارد حساب خود شوید یا ثبت‌نام کنید.</p></div><span id="auth-state" class="tag">مهمان</span></div>
+  <div id="auth-form" class="auth-form">
+   <label class="symbol-input"><span>ایمیل</span><input id="auth-email" type="email" autocomplete="email" placeholder="name@example.com"></label>
+   <label class="symbol-input"><span>رمز عبور</span><input id="auth-password" type="password" autocomplete="current-password" minlength="8" placeholder="حداقل ۸ نویسه"></label>
+   <div class="auth-actions"><button id="sign-in" class="primary">ورود</button><button id="sign-up" class="ghost">ساخت حساب</button></div>
+  </div>
+  <div id="auth-user" class="auth-user" hidden><span id="user-email"></span><button id="sign-out" class="ghost">خروج از حساب</button></div>
+ </section>
  <section id="dashboard" class="stats-grid">
   <article class="stat-card"><span>قیمت دارایی انتخابی</span><strong id="price">—</strong><small>USDT · Binance Spot</small></article>
   <article class="stat-card"><span>جهت آخرین تحلیل</span><strong id="side" class="gold">—</strong><small>خروجی موتور قانون‌محور</small></article>
   <article class="stat-card"><span>امتیاز تحلیل</span><strong id="score">—</strong><small>از ۱۰۰ امتیاز</small></article>
-  <article class="stat-card"><span>شاخص قدرت نسبی RSI</span><strong id="rsi">—</strong><small>تایم‌فریم یک‌ساعته</small></article>
+  <article class="stat-card"><span>شاخص قدرت نسبی RSI</span><strong id="rsi">—</strong><small>تایم‌فریم انتخابی</small></article>
  </section>
  <section id="analysis" class="panel analysis-panel">
   <div class="panel-heading"><div><span class="eyebrow">AI MARKET ANALYSIS</span><h2>تحلیل و سیگنال معاملاتی</h2></div><span class="tag">PAPER ONLY</span></div>
@@ -44,12 +53,12 @@
   <div class="table-wrap"><div class="table-head"><span>نماد</span><span>جهت</span><span>امتیاز</span><span>تغییر ۲۴ ساعته</span></div><div id="scanResults" class="table-body"><div class="empty">برای دریافت فهرست بازار، اسکن را اجرا کنید.</div></div></div>
  </section>
  <section id="paper" class="panel">
-  <div class="panel-heading"><div><span class="eyebrow">PAPER PORTFOLIO</span><h2>تاریخچه معاملات آزمایشی</h2><p>معاملات ذخیره‌شده در حافظه موقت سرور</p></div><span class="tag">NO REAL ORDERS</span></div>
-  <div id="trades" class="empty">هنوز معامله‌ای ثبت نشده است.</div>
+  <div class="panel-heading"><div><span class="eyebrow">PAPER PORTFOLIO</span><h2>تاریخچه معاملات آزمایشی</h2><p>ذخیره دائمی در دیتابیس، اختصاصی برای حساب واردشده</p></div><span class="tag">NO REAL ORDERS</span></div>
+  <div id="trades" class="empty">برای مشاهده معاملات وارد حساب شوید.</div>
  </section>
  <section id="method" class="panel method-panel"><span class="eyebrow">ENGINE TRANSPARENCY</span><h2>درباره موتور تحلیل</h2><p>نسخه فعلی از قوانین و اندیکاتورهای تکنیکال مانند EMA، SMA، RSI، MACD، Bollinger Bands، ATR، حمایت و مقاومت و فیبوناچی استفاده می‌کند. این موتور مدل هوش مصنوعی آموزش‌دیده نیست و خروجی آن پیش‌بینی قطعی بازار محسوب نمی‌شود.</p><div class="method-tags"><span>EMA / SMA</span><span>RSI</span><span>MACD</span><span>Bollinger</span><span>ATR</span><span>Fibonacci</span><span>Support / Resistance</span></div></section>
  <footer><b>SMART SIGNAL AI</b><span>ANALYZE SMARTER. SIGNAL WITH DISCIPLINE.</span><small>داده عمومی Binance Spot · فقط معاملات آزمایشی · بدون تضمین سود</small></footer>
 </main>
 </div>
-<script src="/app.js"></script>
+<script type="module" src="/app.js"></script>
 </body></html>
