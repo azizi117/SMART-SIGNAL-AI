@@ -1,4 +1,6 @@
 const {market}=require('./market');
+const {market:forexMarket}=require('./forex');
+async function signalMarket(s,limit){return s.assetClass==='FOREX'||s.marketType==='forex'?forexMarket(s.symbol,s.interval||'10m',limit):market(s.symbol,s.interval||'10m',limit,s.marketType||'spot');}
 const sent=new Map();
 const pending=new Map();
 let queue=Promise.resolve();
@@ -49,13 +51,13 @@ function formatSignal(s){
  const targets=Array.isArray(s.takeProfits)?s.takeProfits.slice(0,3):[];
  const lines=[
   '🤖 <b>SMART SIGNAL AI</b>',
-  '🚀 <b>PRO</b>',
+  s.assetClass==='FOREX'||s.marketType==='forex'?'💱 <b>FOREX</b>': '🚀 <b>TOOBIT</b>',
   '',
   buy?'🟢 <b>BUY | خرید</b>':'🔴 <b>SELL | فروش</b>',
   '',
   '💎 <b>'+escapeHtml(s.symbol)+'</b>',
   '',
-  '📊 '+(s.marketType==='futures'?'فیوچرز USDT-M':'اسپات')+' · ⏱ تایم‌فریم '+escapeHtml(s.interval||'۱ ساعته'),
+  '📊 '+(s.assetClass==='FOREX'||s.marketType==='forex'?'بازار فارکس':(s.marketType==='futures'?'فیوچرز USDT-M':'اسپات'))+' · ⏱ تایم‌فریم '+escapeHtml(s.interval||'۱۰ دقیقه‌ای'),
   '',
   '💰 <b>مدیریت معامله</b>',
   '',
@@ -80,7 +82,7 @@ function formatSignal(s){
 }
 function chartConfig(signal,candles){
  const rows=Array.isArray(candles)?candles.slice(-60):[];
- if(rows.length<20)throw new Error('Not enough real Toobit candles to build the signal chart.');
+ if(rows.length<20)throw new Error('Not enough real market candles to build the signal chart.');
  const data=rows.map(k=>({x:Number(k.time),o:Number(k.open),h:Number(k.high),l:Number(k.low),c:Number(k.close)}));
  if(data.some(k=>![k.x,k.o,k.h,k.l,k.c].every(Number.isFinite)||k.o<=0||k.h<=0||k.l<=0||k.c<=0))throw new Error('Invalid real candle data.');
  const annotations={};
@@ -99,7 +101,7 @@ function chartConfig(signal,candles){
    plugins:{
     legend:{display:false},
     title:{display:true,text:(signal.side==='BUY'?'BUY':'SELL')+'  •  '+String(signal.symbol||''),color:'#f8fafc',font:{size:22,weight:'bold'},padding:{top:18,bottom:8}},
-    subtitle:{display:true,text:'TOOBIT LIVE MARKET CANDLES  |  '+String(signal.interval||'1h')+'  |  '+(signal.marketType==='futures'?'USDT-M FUTURES':'SPOT'),color:'#cbd5e1',font:{size:12},padding:{bottom:14}},
+    subtitle:{display:true,text:(signal.assetClass==='FOREX'||signal.marketType==='forex'?'FOREX MARKET CANDLES':'TOOBIT MARKET CANDLES')+'  |  '+String(signal.interval||'10m')+'  |  '+(signal.marketType==='forex'?'FOREX':(signal.marketType==='futures'?'USDT-M FUTURES':'SPOT')),color:'#cbd5e1',font:{size:12},padding:{bottom:14}},
     annotation:{annotations}
    },
    scales:{
@@ -110,7 +112,7 @@ function chartConfig(signal,candles){
  };
 }
 async function createSignalImage(signal){
- const source=await market(signal.symbol,signal.interval||'1h',80,signal.marketType||'spot');
+ const source=await signalMarket(signal,80);
  const config=chartConfig(signal,source.candles);
  const response=await fetch('https://quickchart.io/chart',{
   method:'POST',
@@ -118,7 +120,7 @@ async function createSignalImage(signal){
   body:JSON.stringify({chart:config,width:1100,height:650,format:'png',version:'4',backgroundColor:'#101827',devicePixelRatio:2}),
   signal:AbortSignal.timeout(20000)
  });
- if(!response.ok)throw new Error('Real Toobit candlestick image generation failed.');
+ if(!response.ok)throw new Error('Candlestick image generation failed.');
  const bytes=await response.arrayBuffer();
  if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('Signal chart image size is invalid.');
  return new Blob([bytes],{type:'image/png'});
@@ -200,7 +202,7 @@ async function checkTrackedSignals(){
  let checked=0,closed=0;
  for(const [id,s] of [...pending]){
   try{
-   const data=await market(s.symbol,s.interval||'1h',80,s.marketType||'spot');
+   const data=await signalMarket(s,80);
    const fresh=data.candles.filter(k=>k.time>s.lastCandleTime);
    if(!fresh.length)continue;
    checked++;
