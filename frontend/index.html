@@ -16,6 +16,7 @@
  <nav class="nav">
   <a class="active" href="#dashboard">▦ <span>داشبورد</span></a>
   <a href="#analysis">⌁ <span>تحلیل و سیگنال</span></a>
+  <a href="#pro">✧ <span>نسخه PRO</span></a>
   <a href="#scanner">◫ <span>اسکن بازار</span></a>
   <a href="#paper">◷ <span>معاملات آزمایشی</span></a>
   <a href="#method">✧ <span>روش تحلیل</span></a>
@@ -46,6 +47,21 @@
   <div class="reason-box"><b>دلایل تحلیل</b><ul id="reasons"><li>پس از تحلیل، دلایل سیگنال اینجا نمایش داده می‌شود.</li></ul></div>
   <div class="panel-foot"><span id="time">زمان تحلیل: —</span><button id="paper-open" class="primary" disabled>ثبت در معاملات آزمایشی</button></div>
   <p id="notice" class="notice">این نسخه فقط برای Paper Trading است و هیچ سفارش واقعی به صرافی ارسال نمی‌کند.</p>
+ </section>
+ <section id="pro" class="panel pro-panel">
+  <div class="panel-heading"><div><span class="eyebrow">SMART SIGNAL PRO</span><h2>تحلیل چندتایم‌فریمی و ارزیابی استراتژی</h2><p>هم‌گرایی ۱۵ دقیقه، ۱ ساعت و ۴ ساعت · بک‌تست تاریخی · محاسبه ریسک</p></div><span class="tag">PAPER ONLY</span></div>
+  <div class="pro-actions"><button id="proAnalyze" class="primary">تحلیل چندتایم‌فریمی</button><button id="runBacktest" class="ghost">اجرای بک‌تست ۵۰۰ کندل</button></div>
+  <div id="proResult" class="empty">برای تحلیل پیشرفته، نماد و بازار را در بخش تحلیل انتخاب کنید.</div>
+  <div class="pro-grid">
+   <div class="pro-subpanel"><h3>محاسبه حجم بر اساس ریسک</h3><div class="risk-fields">
+    <label class="symbol-input"><span>سرمایه فرضی (USDT)</span><input id="riskEquity" type="number" min="1" step="any" value="1000"></label>
+    <label class="symbol-input"><span>ریسک هر معامله (%)</span><input id="riskPct" type="number" min="0.1" max="5" step="0.1" value="1"></label>
+    <label class="symbol-input"><span>قیمت ورود</span><input id="riskEntry" type="number" min="0" step="any" placeholder="از تحلیل استفاده کن"></label>
+    <label class="symbol-input"><span>حد ضرر</span><input id="riskStop" type="number" min="0" step="any" placeholder="از تحلیل استفاده کن"></label>
+   </div><button id="calcRisk" class="primary">محاسبه حجم مجاز</button><div id="riskResult" class="empty">حجم و ارزش فرضی معامله اینجا نمایش داده می‌شود.</div></div>
+   <div class="pro-subpanel"><h3>نتیجه بک‌تست</h3><div id="backtestResult" class="empty">هنوز بک‌تستی اجرا نشده است.</div></div>
+  </div>
+  <p class="notice">بک‌تست گذشته‌نگر با فرض اجرای محافظه‌کارانه است؛ کارمزد، لغزش قیمت و تأخیر سفارش در این نسخه لحاظ نشده‌اند. نتیجه گذشته تضمین آینده نیست.</p>
  </section>
  <section id="scanner" class="panel">
   <div class="panel-heading"><div><span class="eyebrow">MARKET SCANNER</span><h2>اسکن هوشمند بازار</h2><p>تمام نمادهای فعال USDT در اسپات و فیوچرز توبیت</p></div><label class="symbol-input"><span>بازار اسکن</span><select id="scanMarketType"><option value="both">اسپات + فیوچرز</option><option value="spot">فقط اسپات</option><option value="futures">فقط فیوچرز</option></select></label><button id="marketScan" class="primary">شروع اسکن</button></div>
