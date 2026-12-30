@@ -25,7 +25,7 @@ function iranTime(){
 function price(value){
  const n=Number(value);
  if(!Number.isFinite(n))return escapeHtml(value);
- return new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(n);
+ return new Intl.NumberFormat('en-US',{maximumSignificantDigits:10}).format(n);
 }
 function faNumber(value){
  return new Intl.NumberFormat('fa-IR-u-nu-arabext',{maximumFractionDigits:1}).format(Number(value)||0);
@@ -64,7 +64,7 @@ function formatSignal(s){
   '',
   '🕰️ زمان ایران 🇮🇷 <code>'+iranTime()+'</code>'
  ];
- return lines.join('\\n');
+ return lines.join('\n');
 }
 function chartConfig(signal){
  const values=[Number(signal.entry),Number(signal.stopLoss),...(Array.isArray(signal.takeProfits)?signal.takeProfits.slice(0,3).map(Number):[])];
