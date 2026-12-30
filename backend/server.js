@@ -8,6 +8,7 @@ const {startScan,startForexScan,getScanJob}=require('./services/scanner');
 const {analyze}=require('../engine/analyzer');
 const {analyzeMulti,backtest}=require('./services/pro');
 const telegram=require('./services/telegram');
+const pocketOption=require('./services/pocketoption');
 const app=express();
 app.set('trust proxy',1);
 app.disable('x-powered-by');
@@ -88,9 +89,10 @@ app.use('/api',(req,res,next)=>{
  next();
 });
 app.get('/api/telegram/status',(req,res)=>res.json(telegram.status()));
+app.get('/api/pocket-option/status',(req,res)=>res.json(pocketOption.status()));
 app.post('/api/telegram/toggle',(req,res)=>{try{res.json(telegram.setEnabled(req.body?.enabled));}catch(e){res.status(400).json({error:e.message||'تغییر وضعیت تلگرام ناموفق بود.'});}});
 app.post('/api/telegram/test',async(req,res)=>{try{const result=await telegram.sendTest();res.json(result);}catch(e){res.status(502).json({error:e.message||'ارسال پیام آزمایشی تلگرام ناموفق بود.'});}});
-app.get('/api/health',(req,res)=>res.json({ok:true,service:'SMART SIGNAL AI',mode:'PAPER_ONLY',storage:'supabase-postgres',uptimeSeconds:Math.floor(process.uptime()),time:new Date().toISOString()}));
+app.get('/api/health',(req,res)=>res.json({ok:true,service:'SMART SIGNAL AI',mode:'PAPER_ONLY',storage:'supabase-postgres',uptimeSeconds:Math.floor(process.uptime()),pocketOption:pocketOption.status(),time:new Date().toISOString()}));
 app.get('/api/market/:symbol',async(req,res)=>{try{res.json(await market(req.params.symbol.toUpperCase(),req.query.interval||'10m',200,req.query.marketType||'spot'));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'دریافت داده بازار ناموفق بود'});}});
 app.get('/api/analyze/:symbol',async(req,res)=>{try{const data=await market(req.params.symbol.toUpperCase(),req.query.interval||'1h',200,req.query.marketType||'spot');res.json(analyze(data));}catch(e){const bad=/نامعتبر|پشتیبانی نمی‌شود|حداقل ۳۰ کندل/.test(e.message);res.status(bad?400:502).json({error:bad?e.message:'تحلیل انجام نشد؛ منبع داده بازار را بررسی کنید.'});}});
 app.get('/api/pro/analyze/:symbol',async(req,res)=>{try{
@@ -192,7 +194,9 @@ const resultCheckTimer=setInterval(async()=>{
  try{
   const result=await telegram.checkTrackedSignals();
   if(result.closed)console.log('Batched signal results sent:',result.closed);
+  const pocketResult=await pocketOption.checkResults();
+  if(pocketResult.closed)console.log('Pocket Option batched results sent:',pocketResult.closed);
  }catch(error){console.warn('Scheduled signal result check failed:',String(error.message||error).slice(0,160));}
 },RESULT_CHECK_INTERVAL_MS);
 resultCheckTimer.unref?.();
-app.listen(port,()=>{console.log('SMART SIGNAL AI listening on '+port+'; sequential market scans; next scan 60 seconds after completion; batching results every 10 minutes');telegram.startControlBot();});
+app.listen(port,()=>{console.log('SMART SIGNAL AI listening on '+port+'; sequential market scans; next scan 60 seconds after completion; batching results every 10 minutes');telegram.startControlBot();pocketOption.start();});
