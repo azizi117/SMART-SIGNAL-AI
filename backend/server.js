@@ -138,45 +138,56 @@ app.use((err,req,res,next)=>{
  res.status(status).json({error:status===400?'درخواست نامعتبر است':'خطای داخلی سرویس'});
 });
 const port=Number(process.env.PORT)||3000;
-// Automatic market scan: one-minute cadence; scanner prevents overlapping jobs.
+// Sequential automatic scheduler: never launch a second scan while one is active.
 const AUTO_SCAN_INTERVAL_MS=60*1000;
 const RESULT_CHECK_INTERVAL_MS=10*60*1000;
 let autoScanStarting=false;
+let nextAutomaticMarket='forex';
+let autoScanTimer=null;
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function waitForScan(jobId){
+ const deadline=Date.now()+15*60*1000;
+ while(Date.now()<deadline){
+  const job=getScanJob(jobId);
+  if(!job||['completed','failed'].includes(job.status))return job;
+  await sleep(2500);
+ }
+ console.warn('Automatic scan wait timed out:',jobId);
+ return null;
+}
 async function runAutomaticScan(){
  if(autoScanStarting)return;
  autoScanStarting=true;
+ let nextDelay=AUTO_SCAN_INTERVAL_MS;
  try{
   const state=telegram.status();
   const forexOn=state.forexEnabled===true;
   const toobitOn=state.toobitEnabled===true;
-  if(forexOn&&toobitOn){
-   const forexMinute=Math.floor(Date.now()/60000)%2===1;
-   if(forexMinute){
-    const job=await startForexScan();
-    console.log('Automatic FOREX scan:',job.id,job.status,job.marketType);
-   }else{
-    const job=await startScan('both');
-    console.log('Automatic TOOBIT scan:',job.id,job.status,job.marketType);
-   }
-  }else if(forexOn){
-   const job=await startForexScan();
-   console.log('Automatic FOREX-only scan:',job.id,job.status,job.marketType);
-  }else if(toobitOn){
-   const job=await startScan('both');
-   console.log('Automatic TOOBIT-only scan:',job.id,job.status,job.marketType);
-  }else{
+  if(!forexOn&&!toobitOn){
    console.log('Automatic scans paused: both markets are disabled.');
+  }else{
+   let job,marketName;
+   if(forexOn&&toobitOn){
+    marketName=nextAutomaticMarket;
+    nextAutomaticMarket=nextAutomaticMarket==='forex'?'toobit':'forex';
+   }else marketName=forexOn?'forex':'toobit';
+   job=marketName==='forex'?await startForexScan():await startScan('both');
+   console.log('Automatic '+marketName.toUpperCase()+' scan started:',job.id,job.status);
+   const finished=await waitForScan(job.id);
+   if(finished)console.log('Automatic '+marketName.toUpperCase()+' scan finished:',job.id,finished.status,'signals',finished.successful);
+   else nextDelay=5000;
   }
  }catch(error){
   console.warn('Automatic market scan could not start:',String(error.message||error).slice(0,180));
+  nextDelay=15000;
  }finally{
   autoScanStarting=false;
+  autoScanTimer=setTimeout(runAutomaticScan,nextDelay);
+  autoScanTimer.unref?.();
  }
 }
 const autoScanWarmup=setTimeout(runAutomaticScan,20000);
 autoScanWarmup.unref?.();
-const autoScanTimer=setInterval(runAutomaticScan,AUTO_SCAN_INTERVAL_MS);
-autoScanTimer.unref?.();
 const resultCheckTimer=setInterval(async()=>{
  try{
   const result=await telegram.checkTrackedSignals();
@@ -184,4 +195,4 @@ const resultCheckTimer=setInterval(async()=>{
  }catch(error){console.warn('Scheduled signal result check failed:',String(error.message||error).slice(0,160));}
 },RESULT_CHECK_INTERVAL_MS);
 resultCheckTimer.unref?.();
-app.listen(port,()=>{console.log('SMART SIGNAL AI listening on '+port+'; private Telegram market controls enabled; scanning every minute; batching results every 10 minutes');telegram.startControlBot();});
+app.listen(port,()=>{console.log('SMART SIGNAL AI listening on '+port+'; sequential market scans; next scan 60 seconds after completion; batching results every 10 minutes');telegram.startControlBot();});
