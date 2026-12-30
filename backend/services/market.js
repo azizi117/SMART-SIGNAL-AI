@@ -13,6 +13,13 @@ async function exchangeInfo(){
  if(!data||typeof data!=='object')throw new Error('پاسخ اطلاعات بازار توبیت نامعتبر است');
  return data;
 }
+async function ticker24h(marketType='spot'){
+ if(!['spot','futures'].includes(marketType))throw new Error('نوع بازار نامعتبر است');
+ const endpoint=marketType==='futures'?'/quote/v1/contract/ticker/24hr':'/quote/v1/ticker/24hr';
+ const raw=await request(endpoint);
+ const rows=Array.isArray(raw)?raw:(Array.isArray(raw?.data)?raw.data:[]);
+ return rows.map(x=>({symbol:x.s,change24h:Number(x.pcp),last:Number(x.c)})).filter(x=>typeof x.symbol==='string'&&Number.isFinite(x.change24h));
+}
 async function market(symbol,interval='1h',limit=200,marketType='spot'){
  if(typeof symbol!=='string'||symbol.length<5||symbol.length>40||!/^[A-Z0-9-]+$/.test(symbol))throw new Error('نماد توبیت نامعتبر است');
  if(!intervals.has(interval))throw new Error('تایم‌فریم پشتیبانی نمی‌شود');
@@ -27,4 +34,4 @@ async function market(symbol,interval='1h',limit=200,marketType='spot'){
  if(!valid)throw new Error('داده دریافتی توبیت نامعتبر است');
  return {symbol,provider:'Toobit public market API',marketType,interval,candles,last:candles.at(-1).close};
 }
-module.exports={market,exchangeInfo};
+module.exports={market,exchangeInfo,ticker24h};
