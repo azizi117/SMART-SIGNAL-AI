@@ -149,7 +149,7 @@ async function runForexJob(job){
   await Promise.all(Array.from({length:3},worker));
   job.results=results.sort((a,b)=>b.confidence-a.confidence);
   const selectedSignals=enabledIntervals.flatMap(interval=>
-   job.results.filter(x=>x.interval===interval&&['BUY','SELL'].includes(x.side)&&x.confidence>=75).slice(0,2)
+   job.results.filter(x=>x.interval===interval&&['BUY','SELL'].includes(x.side)&&x.confidence>=85).slice(0,2)
   );
   if(telegram.status().enabled){
    for(const signal of selectedSignals){
