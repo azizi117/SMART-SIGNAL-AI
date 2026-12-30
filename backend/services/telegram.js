@@ -371,6 +371,8 @@ async function startControlBot(){
  if(controlPolling||!process.env.TELEGRAM_BOT_TOKEN)return;
  controlPolling=true;
  let retryDelay=5000;
+ // Give the previous Render instance time to shut down during rolling deploys.
+ await new Promise(resolve=>setTimeout(resolve,12000));
  while(controlPolling){
   try{
    const updates=await telegramCall('getUpdates',{offset:controlOffset,timeout:25,allowed_updates:['message','callback_query']});
@@ -382,13 +384,37 @@ async function startControlBot(){
   }catch(error){
    const message=String(error.message||error).slice(0,220);
    console.warn('Telegram private control polling failed:',message);
+   // Telegram 409 means another process currently owns getUpdates. Back off
+   // long enough for a rolling deploy to finish instead of hammering the API.
+   if(message.includes('(409)')||message.includes('terminated by other getUpdates')){
+    retryDelay=60000;
+   }
    await new Promise(resolve=>setTimeout(resolve,retryDelay));
    retryDelay=Math.min(60000,retryDelay*2);
   }
  }
 }
 
+const adminAlertTimes=new Map();
+async function notifyAdmin(message,key='general'){
+ const adminId=process.env.TELEGRAM_ADMIN_ID;
+ if(!adminId||!process.env.TELEGRAM_BOT_TOKEN)return false;
+ const now=Date.now(),last=adminAlertTimes.get(key)||0;
+ if(now-last<15*60*1000)return false;
+ adminAlertTimes.set(key,now);
+ if(adminAlertTimes.size>200){
+  for(const [k,t] of adminAlertTimes)if(now-t>24*60*60*1000)adminAlertTimes.delete(k);
+ }
+ try{
+  await telegramCall('sendMessage',{chat_id:adminId,text:'🚨 <b>هشدار محافظ ربات</b>\\n'+escapeHtml(String(message||'خطای نامشخص').slice(0,900)),parse_mode:'HTML'});
+  return true;
+ }catch(error){
+  console.warn('Telegram admin alert failed:',String(error.message||error).slice(0,140));
+  return false;
+ }
+}
+
 async function sendTest(){
  return sendText('✅ <b>SMART SIGNAL AI</b>\nاتصال ربات به کانال با موفقیت آزمایش شد.\nاین پیام فقط تست اتصال است؛ هیچ سفارش واقعی ارسال نمی‌شود.');
 }
-module.exports={status,setEnabled,setMarketEnabled,marketIsEnabled,startControlBot,publishSignal,publishPocketSignal,sendPocketResults,sendReply,trackSignal,checkTrackedSignals,sendTest};
+module.exports={status,setEnabled,setMarketEnabled,marketIsEnabled,startControlBot,publishSignal,publishPocketSignal,sendPocketResults,sendReply,notifyAdmin,trackSignal,checkTrackedSignals,sendTest};
