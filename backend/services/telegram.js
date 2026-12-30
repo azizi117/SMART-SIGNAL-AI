@@ -24,11 +24,15 @@ function status(){
 function escapeHtml(value){
  return String(value??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 }
-function iranTime(){
- return new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-arabext',{
+function iranTime(timestamp){
+ const date=timestamp?new Date(timestamp):new Date();
+ const parts=new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-arabext',{
   timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',
-  hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
- }).format(new Date()).replace('،', ' -');
+  hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h12'
+ }).formatToParts(date);
+ const part=type=>parts.find(x=>x.type===type)?.value||'';
+ const period=part('dayPeriod');
+ return part('year')+'/'+part('month')+'/'+part('day')+' - '+part('hour')+':'+part('minute')+':'+part('second')+(period?' '+period:'');
 }
 function price(value){
  const n=Number(value);
@@ -70,7 +74,7 @@ function formatSignal(s){
   '',
   '🛡️ ریسک: <b>'+escapeHtml(risk)+'</b>',
   '',
-  '🕰️ زمان ایران 🇮🇷 <code>'+iranTime()+'</code>'
+  '🕰️ زمان ایران 🇮🇷 <code>'+iranTime(s.signalCreatedAt)+'</code>'
  ];
  return lines.join('\n');
 }
