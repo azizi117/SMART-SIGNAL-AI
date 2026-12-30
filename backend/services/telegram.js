@@ -216,7 +216,8 @@ function publishSignal(signal){
  const isForex=signal?.marketType==='forex'||signal?.assetClass==='FOREX';
  const enabled=isForex?marketIsEnabled((signal?.interval||'10m')==='1m'?'forex1m':'forex'):marketIsEnabled('futures');
  if(!c.enabled||!c.token||!c.chatId||!enabled||!signal||!['BUY','SELL'].includes(signal.side)||!Number.isFinite(confidence)||confidence<c.minScore)return Promise.resolve({sent:false,reason:'filtered'});
- const key=signal.symbol+'|'+signal.marketType+'|'+(signal.interval||'10m')+'|'+signal.side;
+ const candleKey=Number(signal.signalCandleTime)||Number(signal.signalCreatedAt)||Date.now();
+ const key=signal.symbol+'|'+signal.marketType+'|'+(signal.interval||'10m')+'|'+signal.side+'|'+candleKey;
  const now=Date.now();
  for(const [k,t] of sent)if(now-t>DEDUP_MS)sent.delete(k);
  if(sent.has(key)&&now-sent.get(key)<DEDUP_MS)return Promise.resolve({sent:false,reason:'duplicate'});
@@ -269,8 +270,14 @@ async function sendPocketResults(outcomes){
 }
 function trackSignal(signal,messageId){
  if(!messageId)return false;
- const id=signal.symbol+'|'+signal.marketType+'|'+signal.side+'|'+signal.createdAt;
- pending.set(id,{...signal,messageId,lastCandleTime:Number(signal.signalCandleTime)||Date.now(),createdAtMs:Date.now()});
+ const now=Date.now();
+ for(const [key,item] of pending){
+  if(now-(Number(item.createdAtMs)||now)>6*60*60*1000)pending.delete(key);
+ }
+ const candleTime=Number(signal.signalCandleTime)||now;
+ const id=[signal.symbol,signal.marketType,signal.interval||'10m',signal.side,candleTime,messageId].join('|');
+ if(pending.size>=1000)pending.delete(pending.keys().next().value);
+ pending.set(id,{...signal,messageId,lastCandleTime:candleTime,createdAtMs:now});
  return true;
 }
 async function checkTrackedSignals(intervalFilter='all'){
