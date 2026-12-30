@@ -273,13 +273,17 @@ async function telegramCall(method,payload){
   signal:AbortSignal.timeout(method==='getUpdates'?30000:12000)
  });
  const data=await response.json().catch(()=>null);
- if(!response.ok||!data?.ok)throw new Error('Telegram control API request failed');
+ if(!response.ok||!data?.ok){
+  const code=data?.error_code||response.status;
+  const description=String(data?.description||'Telegram API request failed').replace(/[\r\n]/g,' ').slice(0,180);
+  throw new Error('Telegram '+method+' failed ('+code+'): '+description);
+ }
  return data.result;
 }
 function controlText(){
- return '⚙️ <b>مدیریت ارسال سیگنال‌ها</b>\\n\\n'+
-  '💱 فارکس: '+(marketEnabled.forex?'🟢 روشن':'🔴 خاموش')+'\\n'+
-  '🚀 توبیت: '+(marketEnabled.toobit?'🟢 روشن':'🔴 خاموش')+'\\n\\n'+
+ return '⚙️ <b>مدیریت ارسال سیگنال‌ها</b>\n\n'+
+  '💱 فارکس: '+(marketEnabled.forex?'🟢 روشن':'🔴 خاموش')+'\n'+
+  '🚀 توبیت: '+(marketEnabled.toobit?'🟢 روشن':'🔴 خاموش')+'\n\n'+
   'با دکمه‌های زیر هر بازار را جداگانه کنترل کن.';
 }
 async function sendControlMenu(chatId){
@@ -319,16 +323,20 @@ async function handleControlUpdate(update){
 async function startControlBot(){
  if(controlPolling||!process.env.TELEGRAM_BOT_TOKEN)return;
  controlPolling=true;
+ let retryDelay=5000;
  while(controlPolling){
   try{
    const updates=await telegramCall('getUpdates',{offset:controlOffset,timeout:25,allowed_updates:['message','callback_query']});
+   retryDelay=5000;
    for(const update of updates||[]){
     controlOffset=Math.max(controlOffset,update.update_id+1);
-    try{await handleControlUpdate(update);}catch(error){console.warn('Telegram private control update failed:',String(error.message||error).slice(0,120));}
+    try{await handleControlUpdate(update);}catch(error){console.warn('Telegram private control update failed:',String(error.message||error).slice(0,160));}
    }
   }catch(error){
-   console.warn('Telegram private control polling failed:',String(error.message||error).slice(0,140));
-   await new Promise(resolve=>setTimeout(resolve,5000));
+   const message=String(error.message||error).slice(0,220);
+   console.warn('Telegram private control polling failed:',message);
+   await new Promise(resolve=>setTimeout(resolve,retryDelay));
+   retryDelay=Math.min(60000,retryDelay*2);
   }
  }
 }
