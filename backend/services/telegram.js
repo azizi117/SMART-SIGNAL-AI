@@ -290,30 +290,23 @@ async function checkTrackedSignals(){
   }catch(error){console.warn('Signal outcome check failed:',s.symbol,String(error.message||error).slice(0,120));}
  }
  if(outcomes.length){
-  const lines=[
-   '📊 <b>گزارش یک‌جای نتایج SMART SIGNAL AI</b>',
-   '🧾 تعداد بررسی‌شده: <b>'+faNumber(outcomes.length)+'</b>',
-   ''
-  ];
   for(const item of outcomes){
    const {id,s,outcome,exitPrice,exitTime,pnlPct}=item;
-   lines.push(
-    (outcome==='WIN'?'🏆 <b>سود | WIN</b>':'🛑 <b>ضرر | LOSS</b>'),
+   const reply=[
+    outcome==='WIN'?'🏆 <b>نتیجه معامله: سود | WIN</b>':'🛑 <b>نتیجه معامله: ضرر | LOSS</b>',
     '💎 <b>'+escapeHtml(s.symbol)+'</b> · '+(s.side==='BUY'?'🟢 BUY':'🔴 SELL'),
     '🎯 ورود: <code>'+price(s.entry)+'</code>  |  خروج: <code>'+price(exitPrice)+'</code>',
     '📈 تغییر قیمت: <b>'+faNumber(pnlPct)+'٪</b>',
     '🕰️ زمان نتیجه: <code>'+iranTime(exitTime)+'</code>',
-    ''
-   );
-   pending.delete(id);
-   closed++;
-  }
-  lines.push('⚠️ نتیجه بر اساس لمس قیمت در کندل ۱۰ دقیقه‌ای است؛ کارمزد و لغزش لحاظ نشده است.');
-  try{await sendText(lines.join('\n'));}
-  catch(error){
-   for(const item of outcomes)pending.set(item.id,item.s);
-   closed=0;
-   console.warn('Batched Telegram results delivery failed:',String(error.message||error).slice(0,140));
+    '⚠️ نتیجه بر اساس لمس قیمت در کندل ۱۰ دقیقه‌ای است؛ کارمزد و لغزش لحاظ نشده است.'
+   ].join('\\n');
+   try{
+    await sendReply(s.messageId,reply);
+    pending.delete(id);
+    closed++;
+   }catch(error){
+    console.warn('Telegram individual result reply failed:',s.symbol,String(error.message||error).slice(0,140));
+   }
   }
  }
  return {checked,closed,batchSize:outcomes.length};
