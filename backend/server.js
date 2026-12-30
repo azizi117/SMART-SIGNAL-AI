@@ -179,15 +179,17 @@ async function runAutomaticScan(){
  try{
   const state=telegram.status();
   const forexOn=state.forexEnabled===true;
+  const forex1mOn=state.pocketOptionEnabled===true;
   const futuresOn=state.futuresEnabled===true;
-  if(!forexOn&&!futuresOn){
-   console.log('Automatic scans paused: both markets are disabled.');
+  const anyForexOn=forexOn||forex1mOn;
+  if(!anyForexOn&&!futuresOn){
+   console.log('Automatic scans paused: all signal controls are disabled.');
   }else{
    let job,marketName;
-   if(forexOn&&futuresOn){
+   if(anyForexOn&&futuresOn){
     marketName=nextAutomaticMarket;
     nextAutomaticMarket=nextAutomaticMarket==='forex'?'futures':'forex';
-   }else marketName=forexOn?'forex':'futures';
+   }else marketName=anyForexOn?'forex':'futures';
    job=marketName==='forex'?await startForexScan():await startScan('futures');
    console.log('Automatic '+marketName.toUpperCase()+' scan started:',job.id,job.status);
    const finished=await waitForScan(job.id);
