@@ -331,7 +331,7 @@ async function checkTrackedSignals(intervalFilter='all'){
     '━━━━━━━━━━━━━━',
     '🕰️ زمان ثبت نتیجه',
     '<pre>'+iranTime(exitTime)+'</pre>'
-   ].join('\\n');
+   ].join('\n');
    try{
     await sendReply(s.messageId,reply);
     pending.delete(id);
