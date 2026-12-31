@@ -153,7 +153,7 @@ const port=Number(process.env.PORT)||3000;
 const runtimeHealth={lastAutoScanAttemptAt:0,lastAutoScanCompletedAt:0,lastResultCheckAt:Date.now(),lastError:null,lastWatchdogActionAt:0};
 let resultCheckRunning=false;
 let watchdogRunning=false;
-const AUTO_SCAN_INTERVAL_MS=60*1000;
+const AUTO_SCAN_INTERVAL_MS=30*1000;
 const RESULT_CHECK_INTERVAL_MS=15*1000;
 let autoScanStarting=false;
 let nextAutomaticMarket='forex';
@@ -308,4 +308,4 @@ process.on('uncaughtException',error=>{
  void telegram.notifyAdmin('خطای بحرانی برنامه؛ سرویس برای راه‌اندازی مجدد امن خارج می‌شود: '+message,'uncaught-exception')
   .finally(()=>setTimeout(()=>process.exit(1),1500).unref());
 });
-app.listen(port,()=>{console.log('SMART SIGNAL AI listening on '+port+'; sequential market scans; next scan 60 seconds after completion; checking Forex/Toobit results every 15 seconds');telegram.startControlBot();});
+app.listen(port,()=>{console.log('SMART SIGNAL AI listening on '+port+'; sequential market scans; next scan 30 seconds after completion; checking Forex/Toobit results every 15 seconds');telegram.startControlBot();});
