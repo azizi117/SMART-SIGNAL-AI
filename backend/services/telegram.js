@@ -13,13 +13,28 @@ const marketEnabled={forex:true,futures:true,forex1m:true};
 let controlOffset=0,controlPolling=false;
 function controlKeyboard(){
  const state=status();
- const toggle=(name,label)=>({text:(marketEnabled[name]?'🟢':'🔴')+' '+label+' '+(marketEnabled[name]?'روشن':'خاموش'),callback_data:'market:toggle:'+name});
+ const toggle=(name,label,icon)=>({text:icon+' '+label+' '+(marketEnabled[name]?'🟢':'🔴'),callback_data:'market:toggle:'+name});
  return {inline_keyboard:[
-  [toggle('forex','💱 فارکس ۱۰ دقیقه‌ای')],
-  [toggle('futures','🚀 فیوچرز توبیت ۱۰ دقیقه‌ای')],
-  [toggle('forex1m','📈 فارکس ۱ دقیقه‌ای')],
-  [{text:state.enabled?'⏸ توقف ارسال سیگنال':'▶️ فعال‌سازی ارسال سیگنال',callback_data:'panel:toggle'},{text:'🔄 به‌روزرسانی پنل',callback_data:'panel:refresh'}]
+  [toggle('forex1m','فارکس ۱ دقیقه‌ای','📈'),toggle('forex','فارکس ۱۰ دقیقه‌ای','💱'),toggle('futures','فیوچرز توبیت','🚀')],
+  [{text:'📄 مدیریت استراتژی‌ها',callback_data:'admin:strategies'},{text:'📊 آمار و گزارش‌ها',callback_data:'admin:stats'}],
+  [{text:'⚙️ تنظیمات پیشرفته',callback_data:'admin:advanced'},{text:'🛡️ وضعیت سرویس',callback_data:'admin:service'}],
+  [{text:state.enabled?'⏻ خاموش کردن ربات':'▶️ روشن کردن ربات',callback_data:'panel:toggle'},{text:'🔄 بروزرسانی سیستم',callback_data:'panel:refresh'}],
+  [{text:'⬅️ بازگشت به منوی اصلی',callback_data:'panel:back'}]
  ]};
+}
+function renderAdminPanelSvg(){
+ const s=status();
+ const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const now=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tehran',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date());
+ const marketCard=(x,y,w,title,icon,on)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="140" rx="24" fill="#0b1425" stroke="#263b59" stroke-width="3"/><text x="'+(x+w-30)+'" y="'+(y+55)+'" text-anchor="end" font-size="31" fill="#f3f6ff">'+esc(title)+'</text><text x="'+(x+45)+'" y="'+(y+65)+'" font-size="48" fill="#facc15">'+icon+'</text><circle cx="'+(x+w/2)+'" cy="'+(y+105)+'" r="15" fill="'+(on?'#16d34b':'#ef4444')+'"/><text x="'+(x+w/2+30)+'" y="'+(y+120)+'" font-size="31" font-weight="bold" fill="'+(on?'#16d34b':'#ef4444')+'">'+(on?'روشن':'خاموش')+'</text>';
+ const infoCard=(x,y,w,icon,title,value,color)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="145" rx="24" fill="#0b1425" stroke="#263b59" stroke-width="3"/><text x="'+(x+w-28)+'" y="'+(y+55)+'" text-anchor="end" font-size="30" fill="#dbe7ff">'+esc(title)+'</text><text x="'+(x+38)+'" y="'+(y+65)+'" font-size="44" fill="'+color+'">'+icon+'</text><text x="'+(x+w/2)+'" y="'+(y+112)+'" text-anchor="middle" font-size="32" font-weight="bold" fill="'+color+'">'+esc(value)+'</text>';
+ const action=(x,y,w,label,icon,color)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="110" rx="22" fill="#172337" stroke="#405a7b" stroke-width="3"/><text x="'+(x+w-25)+'" y="'+(y+68)+'" text-anchor="end" font-size="30" fill="#f3f6ff">'+esc(label)+'</text><text x="'+(x+35)+'" y="'+(y+70)+'" font-size="43" fill="'+color+'">'+icon+'</text>';
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1228" viewBox="0 0 1200 1228"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#050d1c"/><stop offset="1" stop-color="#101c31"/></linearGradient><linearGradient id="panel" x2="0" y2="1"><stop stop-color="#071a31"/><stop offset="1" stop-color="#07101f"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="1200" height="1228" rx="35" fill="url(#bg)"/><rect x="28" y="28" width="1144" height="210" rx="35" fill="#151e30" stroke="#31415c" stroke-width="3"/><text x="1090" y="100" text-anchor="end" font-size="54" font-weight="bold" fill="#f5f7ff">SMART SIGNAL AI 💎</text><text x="1090" y="165" text-anchor="end" font-size="43" fill="#f5f7ff">پنل مدیریتی ربات ⚙️</text><text x="1090" y="215" text-anchor="end" font-size="27" fill="#cbd5e1">مدیریت کامل بازارها و تنظیمات از این بخش قابل انجام است.</text><text x="120" y="155" font-size="90" fill="#22d3ee">🤖</text><rect x="28" y="265" width="1144" height="405" rx="42" fill="url(#panel)" stroke="#0878ef" stroke-width="5" filter="url(#glow)"/><text x="600" y="325" text-anchor="middle" font-size="44" font-weight="bold" fill="#22d3ee">📊 وضعیت سیستم</text>'+marketCard(45,350,360,'فیوچرز توبیت','ϟ',s.futuresEnabled)+marketCard(420,350,360,'فارکس ۱۰ دقیقه‌ای','$',s.forexEnabled)+marketCard(795,350,360,'فارکس ۱ دقیقه‌ای','€',s.forex1mEnabled)+infoCard(45,510,360,'🎯','استراتژی‌های فعال','۴ عدد','#f5f7ff')+infoCard(420,510,360,'◷','آخرین اسکن',now,'#22d3ee')+infoCard(795,510,360,'✓','وضعیت ربات',s.enabled?'آنلاین':'متوقف',s.enabled?'#16d34b':'#ef4444')+action(45,700,360,'فیوچرز توبیت','🚀','#22d3ee')+action(420,700,360,'فارکس ۱۰ دقیقه‌ای','📈','#16d34b')+action(795,700,360,'فارکس ۱ دقیقه‌ای','📈','#60a5fa')+action(45,830,360,'تنظیمات پیشرفته','⚙️','#e2e8f0')+action(420,830,360,'آمار و گزارش‌ها','📊','#22d3ee')+action(795,830,360,'مدیریت استراتژی‌ها','📄','#e2e8f0')+action(45,960,360,'بروزرسانی سیستم','🔄','#38bdf8')+action(420,960,360,'وضعیت سرویس','🛡️','#16d34b')+action(795,960,360,s.enabled?'خاموش کردن ربات':'روشن کردن ربات','⏻','#ef4444')+'<rect x="45" y="1090" width="1110" height="105" rx="25" fill="#151f31" stroke="#405a7b" stroke-width="3"/><text x="600" y="1155" text-anchor="middle" font-size="35" fill="#f5f7ff">⬅️ بازگشت به منوی اصلی</text></svg>';
+}
+function panelPhotoUrl(){
+ const base=(process.env.PUBLIC_APP_URL||'https://smart-signal-ai-z4vz.onrender.com').replace(/\/$/,'');
+ const svg=base+'/api/telegram/admin-panel.svg?v='+Date.now();
+ return 'https://images.weserv.nl/?url='+encodeURIComponent(svg)+'&output=png&w=1200';
 }
 let windowStarted=Date.now(),sentInWindow=0;
 const WINDOW_MS=10*60*1000,MAX_PER_WINDOW=10,DEDUP_MS=6*60*60*1000;
@@ -392,13 +407,11 @@ function controlText(){
  ].join('\n');
 }
 async function sendControlMenu(chatId){
- await telegramCall('sendMessage',{chat_id:chatId,text:controlText(),parse_mode:'HTML',reply_markup:controlKeyboard()});
+ await telegramCall('sendPhoto',{chat_id:chatId,photo:panelPhotoUrl(),caption:'🤖 <b>SMART SIGNAL AI</b>\nبرای اعمال تغییرات از دکمه‌های مدیریتی زیر استفاده کن.',parse_mode:'HTML',reply_markup:controlKeyboard()});
 }
 async function handleControlUpdate(update){
- const message=update.message;
- const callback=update.callback_query;
- const user=message?.from||callback?.from;
- const chat=message?.chat||callback?.message?.chat;
+ const message=update.message,callback=update.callback_query;
+ const user=message?.from||callback?.from,chat=message?.chat||callback?.message?.chat;
  if(!user||!chat||chat.type!=='private')return;
  const owner=String(process.env.TELEGRAM_ADMIN_ID||'');
  if(message?.text&&/^\/(id|start|menu)(?:\s|$)/.test(message.text)){
@@ -419,27 +432,33 @@ async function handleControlUpdate(update){
    return;
   }
   const data=String(callback.data||'');
-  if(data==='panel:toggle'){
-   setEnabled(!config().enabled);
-  }else if(data==='panel:refresh'){
-   // Refresh only; do not change any market setting.
+  let note='پنل به‌روزرسانی شد';
+  if(data==='panel:toggle')setEnabled(!config().enabled);
+  else if(data==='panel:refresh'||data==='panel:back'){}
+  else if(data==='admin:strategies'){
+   note='۴ استراتژی فعال';
+   await telegramCall('sendMessage',{chat_id:chat.id,text:'🧠 <b>استراتژی‌های فعال</b>\n1. PRICE_ACTION\n2. BREAKOUT_RETEST\n3. LIQUIDITY_SMC\n4. EMA\n\nفیلتر ارسال: حداقل ۳ تأیید هم‌جهت از ۴ + تأیید روند EMA.',parse_mode:'HTML'});
+  }else if(data==='admin:stats'){
+   const s=status();
+   await telegramCall('sendMessage',{chat_id:chat.id,text:'📊 <b>وضعیت بازارها</b>\nفارکس ۱۰ دقیقه‌ای: '+(s.forexEnabled?'روشن':'خاموش')+'\nفیوچرز توبیت: '+(s.futuresEnabled?'روشن':'خاموش')+'\nفارکس ۱ دقیقه‌ای: '+(s.forex1mEnabled?'روشن':'خاموش')+'\nارسال کلی: '+(s.enabled?'فعال':'متوقف')+'\n\nآمار تاریخی در این پنل هنوز به دیتابیس گزارش‌ها متصل نیست.',parse_mode:'HTML'});
+  }else if(data==='admin:advanced'){
+   await telegramCall('sendMessage',{chat_id:chat.id,text:'⚙️ <b>تنظیمات فعلی</b>\nحداقل امتیاز ارسال: '+config().minScore+'/100\nحالت اجرا: PAPER ONLY\nتغییر پارامترهای ریسک و امتیاز از این پنل هنوز فعال نشده است.',parse_mode:'HTML'});
+  }else if(data==='admin:service'){
+   const s=status();
+   await telegramCall('sendMessage',{chat_id:chat.id,text:'🛡️ <b>وضعیت سرویس</b>\nاتصال توکن: '+(s.botConfigured?'🟢':'🔴')+'\nشناسه کانال: '+(s.channelConfigured?'🟢':'🔴')+'\nارسال سیگنال: '+(s.enabled?'🟢 فعال':'🔴 متوقف'),parse_mode:'HTML'});
   }else{
    const match=/^market:toggle:(forex|futures|forex1m)$/.exec(data);
-   if(!match){
-    await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'دکمه نامعتبر'});
-    return;
-   }
+   if(!match){await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'دکمه نامعتبر'});return;}
    setMarketEnabled(match[1],!marketEnabled[match[1]]);
   }
-  await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'پنل به‌روزرسانی شد'});
+  await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:note});
   if(callback.message?.message_id){
-   await telegramCall('editMessageText',{
+   await telegramCall('editMessageMedia',{
     chat_id:chat.id,message_id:callback.message.message_id,
-    text:controlText(),parse_mode:'HTML',reply_markup:controlKeyboard()
+    media:{type:'photo',media:panelPhotoUrl(),caption:'🤖 <b>SMART SIGNAL AI</b>\nبرای اعمال تغییرات از دکمه‌های مدیریتی زیر استفاده کن.',parse_mode:'HTML'},
+    reply_markup:controlKeyboard()
    });
-  }else{
-   await sendControlMenu(chat.id);
-  }
+  }else await sendControlMenu(chat.id);
  }
 }
 async function startControlBot(){
@@ -492,4 +511,4 @@ async function notifyAdmin(message,key='general'){
 async function sendTest(){
  return sendText('✅ <b>SMART SIGNAL AI</b>\nاتصال ربات به کانال با موفقیت آزمایش شد.\nاین پیام فقط تست اتصال است؛ هیچ سفارش واقعی ارسال نمی‌شود.');
 }
-module.exports={status,setEnabled,setMarketEnabled,marketIsEnabled,startControlBot,publishSignal,sendReply,notifyAdmin,trackSignal,checkTrackedSignals,sendTest};
+module.exports={status,setEnabled,setMarketEnabled,marketIsEnabled,renderAdminPanelSvg,startControlBot,publishSignal,sendReply,notifyAdmin,trackSignal,checkTrackedSignals,sendTest};
