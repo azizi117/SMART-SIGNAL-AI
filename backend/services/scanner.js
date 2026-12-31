@@ -143,12 +143,16 @@ async function runForexJob(job){
      console.log('FOREX EMA diagnostic:',item.symbol,item.interval,signal.side,'regime',signal.filterStatus?.emaRegime,'volatilityValid',signal.filterStatus?.volatilityValid,'candleRangeValid',signal.filterStatus?.candleRangeValid,'confidence',confidence);
     }catch(error){
      job.failed++;
-     if(job.errors.length<40)job.errors.push({symbol:item.symbol,interval:item.interval,error:String(error.message||error).slice(0,160)});
+     const reason=String(error.message||error).slice(0,160);
+     if(job.errors.length<40)job.errors.push({symbol:item.symbol,interval:item.interval,error:reason});
+     console.warn('FOREX market/analyzer rejected:',item.symbol,item.interval,reason);
     }finally{job.completed++;job.updatedAt=new Date().toISOString();}
    }
   }
   await Promise.all(Array.from({length:3},worker));
   job.results=results.sort((a,b)=>b.confidence-a.confidence);
+  const directionCounts={BUY:job.results.filter(x=>x.side==='BUY').length,SELL:job.results.filter(x=>x.side==='SELL').length,WAIT:job.results.filter(x=>x.side==='WAIT').length};
+  console.log('FOREX analysis summary:',JSON.stringify({scanned:job.completed,failed:job.failed,usable:job.results.length,directions:directionCounts,errors:job.errors.slice(0,10)}));
   const selectedSignals=enabledIntervals.flatMap(interval=>
    job.results.filter(x=>x.interval===interval&&['BUY','SELL'].includes(x.side)&&x.confidence>=75).slice(0,2)
   );
