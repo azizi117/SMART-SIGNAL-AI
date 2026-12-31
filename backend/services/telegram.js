@@ -98,7 +98,7 @@ function formatSignal(s){
   '🧠 <b>تحلیل هوشمند</b>',
   '',
   '⭐ امتیاز هم‌جهتی: <b>'+faNumber(confidence)+' از ۱۰۰</b>',
-  '🧩 تأییدیه‌ها: <b>'+faNumber(s.agreementCount||strategyNames.length)+' از ۶</b>',
+  '🧩 تأییدیه‌ها: <b>'+faNumber(s.agreementCount||strategyNames.length)+' از ۴</b>',
   '🔎 استراتژی‌ها: <b>'+escapeHtml(strategyNames.join('، ')||'—')+'</b>',
   '📈 احتمال موفقیت: <b>هنوز با بک‌تست معتبر تعیین نشده</b>',
   '',
