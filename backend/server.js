@@ -83,11 +83,12 @@ app.post('/api/access/login',(req,res)=>{
 app.get('/api/access/session',(req,res)=>res.json({authenticated:validSession(req)}));
 app.post('/api/access/logout',(req,res)=>{res.clearCookie(ACCESS_COOKIE,{httpOnly:true,secure:true,sameSite:'lax',path:'/'});res.json({ok:true});});
 app.use('/api',(req,res,next)=>{
- if(['/access/login','/access/session','/access/logout','/health'].includes(req.path))return next();
+ if(['/access/login','/access/session','/access/logout','/health','/telegram/admin-panel.svg'].includes(req.path))return next();
  if(!validSession(req))return res.status(401).json({error:'برای ادامه، رمز ورود شخصی را وارد کنید.'});
  next();
 });
 app.get('/api/telegram/status',(req,res)=>res.json(telegram.status()));
+app.get('/api/telegram/admin-panel.svg',(req,res)=>{res.set('Content-Type','image/svg+xml; charset=utf-8');res.set('Cache-Control','no-store');res.send(telegram.renderAdminPanelSvg());});
 app.post('/api/telegram/toggle',(req,res)=>{try{res.json(telegram.setEnabled(req.body?.enabled));}catch(e){res.status(400).json({error:e.message||'تغییر وضعیت تلگرام ناموفق بود.'});}});
 app.post('/api/telegram/test',async(req,res)=>{try{const result=await telegram.sendTest();res.json(result);}catch(e){res.status(502).json({error:e.message||'ارسال پیام آزمایشی تلگرام ناموفق بود.'});}});
 app.get('/api/health',(req,res)=>{
