@@ -11,11 +11,16 @@ let queue=Promise.resolve();
 let runtimeEnabled=null;
 const marketEnabled={forex:true,futures:true,forex1m:true};
 let controlOffset=0,controlPolling=false;
-const controlKeyboard={inline_keyboard:[
- [{text:'🟢 سیگنال فارکس روشن',callback_data:'market:forex:on'},{text:'🔴 سیگنال فارکس خاموش',callback_data:'market:forex:off'}],
- [{text:'🟢 سیگنال فیوچرز روشن',callback_data:'market:futures:on'},{text:'🔴 سیگنال فیوچرز خاموش',callback_data:'market:futures:off'}],
- [{text:'🟢 فارکس ۱ دقیقه‌ای روشن',callback_data:'market:forex1m:on'},{text:'🔴 فارکس ۱ دقیقه‌ای خاموش',callback_data:'market:forex1m:off'}],
-]};
+function controlKeyboard(){
+ const state=status();
+ const toggle=(name,label)=>({text:(marketEnabled[name]?'🟢':'🔴')+' '+label+' '+(marketEnabled[name]?'روشن':'خاموش'),callback_data:'market:toggle:'+name});
+ return {inline_keyboard:[
+  [toggle('forex','💱 فارکس ۱۰ دقیقه‌ای')],
+  [toggle('futures','🚀 فیوچرز توبیت ۱۰ دقیقه‌ای')],
+  [toggle('forex1m','📈 فارکس ۱ دقیقه‌ای')],
+  [{text:state.enabled?'⏸ توقف ارسال سیگنال':'▶️ فعال‌سازی ارسال سیگنال',callback_data:'panel:toggle'},{text:'🔄 به‌روزرسانی پنل',callback_data:'panel:refresh'}]
+ ]};
+}
 let windowStarted=Date.now(),sentInWindow=0;
 const WINDOW_MS=10*60*1000,MAX_PER_WINDOW=10,DEDUP_MS=6*60*60*1000;
 
@@ -367,14 +372,27 @@ async function telegramCall(method,payload){
  return data.result;
 }
 function controlText(){
- return '⚙️ <b>مدیریت ارسال سیگنال‌ها</b>\n\n'+
-  '💱 فارکس ۱۰ دقیقه‌ای: '+(marketEnabled.forex?'🟢 روشن':'🔴 خاموش')+'\n'+
-  '🚀 فیوچرز توبیت ۱۰ دقیقه‌ای: '+(marketEnabled.futures?'🟢 روشن':'🔴 خاموش')+'\n'+
-  '🟣 فارکس ۱ دقیقه‌ای: '+(marketEnabled.forex1m?'🟢 روشن':'🔴 خاموش')+'\n'+
-  'با دکمه‌های زیر هر بازار را جداگانه کنترل کن.';
+ const state=status();
+ const line=(name,enabled)=>name+': '+(enabled?'🟢 روشن':'🔴 خاموش');
+ return [
+  '🤖 <b>SMART SIGNAL AI 💎</b>',
+  '⚙️ <b>پنل مدیریتی ربات</b>',
+  '━━━━━━━━━━━━━━━━━━',
+  '📊 <b>وضعیت سیستم</b>',
+  '',
+  line('💱 فارکس ۱۰ دقیقه‌ای',marketEnabled.forex),
+  line('🚀 فیوچرز توبیت ۱۰ دقیقه‌ای',marketEnabled.futures),
+  line('📈 فارکس ۱ دقیقه‌ای',marketEnabled.forex1m),
+  '',
+  '🧠 استراتژی‌های فعال: <b>۴ عدد</b>',
+  '🛡️ وضعیت ارسال سیگنال: '+(state.enabled?'🟢 <b>فعال</b>':'🔴 <b>متوقف</b>'),
+  '📡 اتصال ربات: '+(state.configured?'🟢 <b>پیکربندی شده</b>':'🔴 <b>نیازمند بررسی تنظیمات</b>'),
+  '━━━━━━━━━━━━━━━━━━',
+  'از دکمه‌های زیر برای مدیریت جداگانه بازارها استفاده کن.'
+ ].join('\\n');
 }
 async function sendControlMenu(chatId){
- await telegramCall('sendMessage',{chat_id:chatId,text:controlText(),parse_mode:'HTML',reply_markup:controlKeyboard});
+ await telegramCall('sendMessage',{chat_id:chatId,text:controlText(),parse_mode:'HTML',reply_markup:controlKeyboard()});
 }
 async function handleControlUpdate(update){
  const message=update.message;
@@ -383,7 +401,7 @@ async function handleControlUpdate(update){
  const chat=message?.chat||callback?.message?.chat;
  if(!user||!chat||chat.type!=='private')return;
  const owner=String(process.env.TELEGRAM_ADMIN_ID||'');
- if(message?.text&&/^\/(id|start|menu)(?:\s|$)/.test(message.text)){
+ if(message?.text&&/^\\/(id|start|menu)(?:\\s|$)/.test(message.text)){
   if(message.text.startsWith('/id')){
    await telegramCall('sendMessage',{chat_id:chat.id,text:'شناسه عددی تلگرام شما: '+user.id+'\\nاین عدد را فقط در تنظیمات خصوصی سرور به‌عنوان TELEGRAM_ADMIN_ID ثبت کن.'});
    return;
@@ -400,11 +418,28 @@ async function handleControlUpdate(update){
    await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'دسترسی غیرمجاز',show_alert:true});
    return;
   }
-  const match=/^market:(forex|futures|forex1m):(on|off)$/.exec(callback.data||'');
-  if(!match){await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'دکمه نامعتبر'});return;}
-  setMarketEnabled(match[1],match[2]==='on');
-  await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'وضعیت ذخیره شد'});
-  await telegramCall('sendMessage',{chat_id:chat.id,text:controlText(),parse_mode:'HTML',reply_markup:controlKeyboard});
+  const data=String(callback.data||'');
+  if(data==='panel:toggle'){
+   setEnabled(!config().enabled);
+  }else if(data==='panel:refresh'){
+   // Refresh only; do not change any market setting.
+  }else{
+   const match=/^market:toggle:(forex|futures|forex1m)$/.exec(data);
+   if(!match){
+    await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'دکمه نامعتبر'});
+    return;
+   }
+   setMarketEnabled(match[1],!marketEnabled[match[1]]);
+  }
+  await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'پنل به‌روزرسانی شد'});
+  if(callback.message?.message_id){
+   await telegramCall('editMessageText',{
+    chat_id:chat.id,message_id:callback.message.message_id,
+    text:controlText(),parse_mode:'HTML',reply_markup:controlKeyboard()
+   });
+  }else{
+   await sendControlMenu(chat.id);
+  }
  }
 }
 async function startControlBot(){
