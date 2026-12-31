@@ -54,7 +54,7 @@ async function runJob(job,selected){
   job.results.sort((a,b)=>b.score-a.score);
   const shortlist=job.results.filter(x=>x.side==='BUY'||x.side==='SELL')
    .map(x=>({...x,baseConfidence:Number(x.confidence??x.score)}))
-   .filter(x=>x.baseConfidence>=70).sort((a,b)=>b.baseConfidence-a.baseConfidence).slice(0,12);
+   .filter(x=>x.baseConfidence>=70).sort((a,b)=>b.baseConfidence-a.baseConfidence).slice(0,4);
   const evaluated=[];
   let cursor=0;
   async function evaluateWorker(){
@@ -112,7 +112,7 @@ async function startScan(marketType='both'){
  const futures=marketType==='spot'?[]:(Array.isArray(info.contracts)?info.contracts:[])
   .filter(x=>x.status==='TRADING'&&x.quoteAsset==='USDT'&&x.inverse===false)
   .map(x=>({symbol:x.symbol,marketType:'futures'}));
- const selected=[...spot,...futures];
+ const selected=[...spot,...futures].slice(0,30); // Bound each scan to keep the free instance responsive.
  if(!selected.length)throw new Error('هیچ نماد فعال USDT در توبیت پیدا نشد');
  const job={id:crypto.randomUUID(),status:'queued',marketType,total:selected.length,completed:0,failed:0,results:[],errors:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),error:null};
  jobs.set(job.id,job);activeJobId=job.id;
