@@ -16,8 +16,8 @@ async function analyzeMulti(symbol,marketType='spot'){
   interval:'10m',frames:[{interval:'10m',side:base.side,score:base.score,weight:1},{interval:'1h',side:higher.side,score:higher.score,weight:1}],
   confirmationGroups:Math.min(base.confirmationGroups||0,higher.confirmationGroups||0),
   reasons:aligned?base.reasons.concat('تأیید هم‌جهت تایم‌فریم یک‌ساعته'):['عدم تأیید هم‌جهت در تایم‌فریم ۱۰ دقیقه و یک‌ساعته'],
-  createdAt:new Date().toISOString(),mode:'DUAL_TIMEFRAME_SIX_STRATEGY_PAPER_ONLY',
-  notice:'سیگنال با حداقل سه تأیید از چهار خانواده استراتژی و هم‌جهتی تایم‌فریم‌های ۱۰ دقیقه و یک ساعت صادر می‌شود؛ سود تضمین نیست.'
+  createdAt:new Date().toISOString(),mode:'DUAL_TIMEFRAME_FOUR_STRATEGY_PAPER_ONLY',
+  notice:'سیگنال با حداقل سه تأیید از چهار استراتژی اصلی و هم‌جهتی تایم‌فریم‌های ۱۰ دقیقه و یک ساعت صادر می‌شود؛ سود تضمین نیست.'
  };
 }
 
@@ -57,7 +57,7 @@ function simulateBacktest(candles,market){
 }
 
 async function backtest(symbol,interval='1h',marketType='spot'){
- const data=await market(symbol,interval,500,marketType);
+ const data=await market(symbol,interval,250,marketType);
  return simulateBacktest(data.candles,data);
 }
 module.exports={analyzeMulti,backtest};
