@@ -26,7 +26,9 @@ async function market(symbol,interval='1h',limit=200,marketType='spot'){
  if(!['spot','futures'].includes(marketType))throw new Error('نوع بازار نامعتبر است');
  const safeLimit=Math.max(50,Math.min(500,Math.trunc(Number(limit)||200)));
  const sourceInterval=interval==='10m'?'5m':interval;
- const sourceLimit=interval==='10m'?Math.min(500,safeLimit*2+4):safeLimit;
+ // Fetch extra candles because the currently-open candle is discarded below.
+ // Otherwise requesting exactly 200 returns at most 199 closed candles.
+ const sourceLimit=interval==='10m'?Math.min(1000,safeLimit*2+4):Math.min(1000,safeLimit+2);
  const endTime=Date.now(),startTime=endTime-intervalMs[sourceInterval]*(sourceLimit+2);
  const query='?symbol='+encodeURIComponent(symbol)+'&interval='+sourceInterval+'&startTime='+startTime+'&endTime='+endTime+'&limit='+sourceLimit;
  const raw=await request('/quote/v1/klines'+query);
@@ -39,8 +41,10 @@ async function market(symbol,interval='1h',limit=200,marketType='spot'){
    else{g.high=Math.max(g.high,k.high);g.low=Math.min(g.low,k.low);g.close=k.close;g.volume+=k.volume;g.count++;}
   }
   candles=[...groups.values()].filter(g=>g.count===2).map(({count,...k})=>k).slice(-safeLimit);
+ }else{
+  candles=candles.slice(-safeLimit);
  }
- if(candles.length<30)throw new Error('برای ساخت کندل ۱۰ دقیقه‌ای، داده کافی از توبیت دریافت نشد');
+ if(candles.length<30)throw new Error('برای ساخت کندل کافی، داده معتبر از توبیت دریافت نشد');
  const valid=candles.every(k=>[k.time,k.open,k.high,k.low,k.close,k.volume].every(Number.isFinite)&&k.open>0&&k.high>0&&k.low>0&&k.close>0&&k.high>=Math.max(k.open,k.close,k.low)&&k.low<=Math.min(k.open,k.close,k.high)&&k.volume>=0);
  if(!valid)throw new Error('داده دریافتی توبیت نامعتبر است');
  return {symbol,provider:'Toobit public market API',marketType,interval,candles,last:candles.at(-1).close};
