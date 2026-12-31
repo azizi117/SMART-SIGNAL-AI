@@ -94,6 +94,8 @@ app.post('/api/telegram/test',async(req,res)=>{try{const result=await telegram.s
 app.get('/api/health',(req,res)=>{
  const now=Date.now();
  res.status(200).json({ok:true,service:'SMART SIGNAL AI',mode:'PAPER_ONLY',storage:'supabase-postgres',
+  telegram:telegram.status(),
+  scheduler:{active:true,scanInProgress:autoScanStarting,resultCheckInProgress:resultCheckRunning,forexOneMinuteResultCheckInProgress:forexOneMinuteResultCheckRunning,marketCycle:'FOREX/FUTURES alternating',scanIntervalMs:AUTO_SCAN_INTERVAL_MS,resultCheckIntervalMs:RESULT_CHECK_INTERVAL_MS},
   watchdog:{active:true,lastAutomaticScanAt:runtimeHealth.lastAutoScanAttemptAt?new Date(runtimeHealth.lastAutoScanAttemptAt).toISOString():null,
    lastAutomaticScanCompletedAt:runtimeHealth.lastAutoScanCompletedAt?new Date(runtimeHealth.lastAutoScanCompletedAt).toISOString():null,
    lastResultCheckAt:runtimeHealth.lastResultCheckAt?new Date(runtimeHealth.lastResultCheckAt).toISOString():null,
