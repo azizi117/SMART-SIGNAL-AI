@@ -398,7 +398,7 @@ async function handleControlUpdate(update){
    await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'دسترسی غیرمجاز',show_alert:true});
    return;
   }
-  const match=/^market:(forex|futures|forex1m|(on|off)$/.exec(callback.data||'');
+  const match=/^market:(forex|futures|forex1m):(on|off)$/.exec(callback.data||'');
   if(!match){await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'دکمه نامعتبر'});return;}
   setMarketEnabled(match[1],match[2]==='on');
   await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'وضعیت ذخیره شد'});
