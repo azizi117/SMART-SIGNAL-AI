@@ -88,7 +88,7 @@ app.use('/api',(req,res,next)=>{
  next();
 });
 app.get('/api/telegram/status',(req,res)=>res.json(telegram.status()));
-app.get('/api/telegram/admin-panel.svg',(req,res)=>{res.set('Content-Type','image/svg+xml; charset=utf-8');res.set('Cache-Control','no-store');res.send(telegram.renderAdminPanelSvg());});
+app.get('/api/telegram/admin-panel.svg',(req,res)=>{res.set('Content-Type','image/svg+xml; charset=utf-8');res.set('Cache-Control','no-store');res.send(telegram.renderAdminPanelSvg(runtimeHealth.lastAutoScanCompletedAt));});
 app.post('/api/telegram/toggle',(req,res)=>{try{res.json(telegram.setEnabled(req.body?.enabled));}catch(e){res.status(400).json({error:e.message||'تغییر وضعیت تلگرام ناموفق بود.'});}});
 app.post('/api/telegram/test',async(req,res)=>{try{const result=await telegram.sendTest();res.json(result);}catch(e){res.status(502).json({error:e.message||'ارسال پیام آزمایشی تلگرام ناموفق بود.'});}});
 app.get('/api/health',(req,res)=>{
