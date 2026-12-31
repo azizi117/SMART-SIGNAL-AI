@@ -9,6 +9,7 @@ const forexOneMinuteResultAttempts=new Map();
 const toobitFuturesResultAttempts=new Map();
 let queue=Promise.resolve();
 let runtimeEnabled=null;
+const marketEnabled={forex:true,futures:true,forex1m:true};
 let controlOffset=0,controlPolling=false;
 const controlKeyboard={inline_keyboard:[
  [{text:'🟢 سیگنال فارکس روشن',callback_data:'market:forex:on'},{text:'🔴 سیگنال فارکس خاموش',callback_data:'market:forex:off'}],
@@ -37,6 +38,7 @@ function setEnabled(value){
 function status(){
  const c=config();
  return {configured:!!(c.token&&c.chatId),enabled:c.enabled&&!!(c.token&&c.chatId),
+  forexEnabled:marketEnabled.forex,forex1mEnabled:marketEnabled.forex1m,futuresEnabled:marketEnabled.futures,
   minScore:c.minScore,channelConfigured:!!c.chatId,botConfigured:!!c.token};
 }
 function escapeHtml(value){
