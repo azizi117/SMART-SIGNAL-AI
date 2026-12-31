@@ -269,13 +269,6 @@ forexOneMinuteResultTimer.unref?.();
 const forexOneMinuteResultWarmup=setTimeout(()=>{void runForexOneMinuteResultChecks();},3000);
 forexOneMinuteResultWarmup.unref?.();
 
-// instead of waiting for the Forex/Toobit 10-minute result batch.
- try{
- }catch(error){
-  const message=String(error.message||error).slice(0,160);
- }finally{
- }
-}
 
 const watchdogTimer=setInterval(async()=>{
  if(watchdogRunning)return;
