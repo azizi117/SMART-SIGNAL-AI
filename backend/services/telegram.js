@@ -2,7 +2,6 @@ const {market}=require('./market');
 const {market:forexMarket}=require('./forex');
 async function signalMarket(s,limit){return s.assetClass==='FOREX'||s.marketType==='forex'?forexMarket(s.symbol,s.interval||'10m',limit):market(s.symbol,s.interval||'10m',limit,s.marketType||'spot');}
 const sent=new Map();
-const pocketSent=new Map();
 const pending=new Map();
 // Throttle 1m outcome lookups per symbol to stay within Twelve Data API credits.
 const forexOneMinuteResultAttempts=new Map();
@@ -10,13 +9,11 @@ const forexOneMinuteResultAttempts=new Map();
 const toobitFuturesResultAttempts=new Map();
 let queue=Promise.resolve();
 let runtimeEnabled=null;
-const marketEnabled={forex:true,futures:true,forex1m:true,pocketoption:false};
 let controlOffset=0,controlPolling=false;
 const controlKeyboard={inline_keyboard:[
  [{text:'🟢 سیگنال فارکس روشن',callback_data:'market:forex:on'},{text:'🔴 سیگنال فارکس خاموش',callback_data:'market:forex:off'}],
  [{text:'🟢 سیگنال فیوچرز روشن',callback_data:'market:futures:on'},{text:'🔴 سیگنال فیوچرز خاموش',callback_data:'market:futures:off'}],
  [{text:'🟢 فارکس ۱ دقیقه‌ای روشن',callback_data:'market:forex1m:on'},{text:'🔴 فارکس ۱ دقیقه‌ای خاموش',callback_data:'market:forex1m:off'}],
- [{text:'🟣 پاکت آپشن OTC روشن',callback_data:'market:pocketoption:on'},{text:'⚫ پاکت آپشن OTC خاموش',callback_data:'market:pocketoption:off'}]
 ]};
 let windowStarted=Date.now(),sentInWindow=0;
 const WINDOW_MS=10*60*1000,MAX_PER_WINDOW=10,DEDUP_MS=6*60*60*1000;
@@ -40,7 +37,6 @@ function setEnabled(value){
 function status(){
  const c=config();
  return {configured:!!(c.token&&c.chatId),enabled:c.enabled&&!!(c.token&&c.chatId),
-  forexEnabled:marketEnabled.forex,forex1mEnabled:marketEnabled.forex1m,futuresEnabled:marketEnabled.futures,pocketOptionEnabled:marketEnabled.pocketoption,
   minScore:c.minScore,channelConfigured:!!c.chatId,botConfigured:!!c.token};
 }
 function escapeHtml(value){
@@ -107,30 +103,6 @@ function formatSignal(s){
   '🕰️ زمان ایران 🇮🇷 <code>'+iranTime(s.signalCreatedAt)+'</code>'
  ];
  return lines.join('\n');
-}
-function formatPocketSignal(s){
- const direction=s.direction==='CALL'?'🟢 <b>CALL | خرید</b>':'🔴 <b>PUT | فروش</b>';
- return [
-  '🤖 <b>SMART SIGNAL AI</b>',
-  '🟣 <b>POCKET OPTION</b>',
-  '',
-  direction,
-  '',
-  '💎 <b>'+escapeHtml(s.symbol)+'</b>',
-  '⏱️ تایم معامله: <b>۱ دقیقه</b>',
-  '',
-  '💰 قیمت مرجع: <code>'+price(s.referencePrice)+'</code>',
-  '⭐ امتیاز الگوریتم: <b>'+faNumber(s.score)+'٪</b>',
-  '📈 RSI: <b>'+faNumber(s.rsi)+'</b>',
-  '',
-  '🕰️ زمان ورود ایران 🇮🇷: <code>'+iranTime(s.entryTime)+'</code>',
-  '🏁 زمان انقضا ایران 🇮🇷: <code>'+iranTime(s.expiryTime)+'</code>',
-  '',
-  '⏳ زمان‌بندی هدف: ارسال حدود ۳۰ ثانیه پیش از ورود',
-  '📡 منبع قیمت: OTCFeed · داده اختصاصی نمادهای Pocket Option',
-  '',
-  '⚠️ سیگنال الگوریتمی آزمایشی است؛ نتیجه یا سود تضمین نمی‌شود. فقط برای بررسی و معامله دستی.'
- ].join('\n');
 }
 function chartConfig(signal,candles){
  const rows=Array.isArray(candles)?candles.slice(-60):[];
@@ -235,21 +207,6 @@ function publishSignal(signal){
   sent.delete(key);sentInWindow=Math.max(0,sentInWindow-1);throw error;
  });
 }
-function publishPocketSignal(signal){
- const c=config();
- if(!c.enabled||!c.token||!c.chatId||!marketIsEnabled('pocketoption')||!signal||
-  !['CALL','PUT'].includes(signal.direction)||!Number.isFinite(Number(signal.entryTime))||
-  !Number.isFinite(Number(signal.score))||Number(signal.score)<70)
-  return Promise.resolve({sent:false,reason:'filtered'});
- const key=signal.symbol+'|'+signal.entryTime;
- const now=Date.now();
- for(const [k,t] of pocketSent)if(now-t>6*60*60*1000)pocketSent.delete(k);
- if(pocketSent.has(key))return Promise.resolve({sent:false,reason:'duplicate'});
- if(pocketSent.size>=1000)pocketSent.delete(pocketSent.keys().next().value);
- pocketSent.set(key,now);
- const task=sendText(formatPocketSignal(signal));
- return task.then(result=>({sent:true,...result})).catch(error=>{pocketSent.delete(key);throw error;});
-}
 async function sendReply(messageId,text){
  const c=config();
  if(!c.token||!c.chatId||!messageId)return;
@@ -260,18 +217,6 @@ async function sendReply(messageId,text){
  });
  const data=await response.json().catch(()=>null);
  if(!response.ok||!data?.ok)throw new Error('Telegram result reply failed');
-}
-async function sendPocketResults(outcomes){
- if(!Array.isArray(outcomes)||!outcomes.length)return {sent:false,reason:'empty'};
- const lines=['📊 <b>گزارش نتایج پاکت آپشن | SMART SIGNAL AI</b>','⏱️ تایم معامله: ۱ دقیقه',''];
- for(const item of outcomes){
-  const label=item.outcome==='WIN'?'🏆 <b>برد | WIN</b>':item.outcome==='DRAW'?'➖ <b>مساوی | DRAW</b>':'🛑 <b>باخت | LOSS</b>';
-  lines.push(label,'💎 <b>'+escapeHtml(item.symbol)+'</b> · '+(item.direction==='CALL'?'🟢 CALL':'🔴 PUT'),
-   '📥 ورود مرجع: <code>'+price(item.entry)+'</code>  |  📤 پایان: <code>'+price(item.exit)+'</code>',
-   '⭐ امتیاز سیگنال: <b>'+faNumber(item.score)+'٪</b>','🕰️ ورود: <code>'+iranTime(item.entryTime)+'</code>','','');
- }
- lines.push('⚠️ نتیجه با باز و بسته‌شدن کندل یک‌دقیقه‌ای منبع داده محاسبه شده؛ ممکن است با قیمت اجرای واقعی شما متفاوت باشد.');
- return sendText(lines.join('\n'));
 }
 function trackSignal(signal,messageId){
  if(!messageId)return false;
@@ -424,7 +369,6 @@ function controlText(){
   '💱 فارکس ۱۰ دقیقه‌ای: '+(marketEnabled.forex?'🟢 روشن':'🔴 خاموش')+'\n'+
   '🚀 فیوچرز توبیت ۱۰ دقیقه‌ای: '+(marketEnabled.futures?'🟢 روشن':'🔴 خاموش')+'\n'+
   '🟣 فارکس ۱ دقیقه‌ای: '+(marketEnabled.forex1m?'🟢 روشن':'🔴 خاموش')+'\n'+
-  '🟪 پاکت آپشن OTC: '+(marketEnabled.pocketoption?'🟢 روشن':'🔴 خاموش')+'\n\n'
   'با دکمه‌های زیر هر بازار را جداگانه کنترل کن.';
 }
 async function sendControlMenu(chatId){
@@ -454,7 +398,7 @@ async function handleControlUpdate(update){
    await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'دسترسی غیرمجاز',show_alert:true});
    return;
   }
-  const match=/^market:(forex|futures|forex1m|pocketoption):(on|off)$/.exec(callback.data||'');
+  const match=/^market:(forex|futures|forex1m|(on|off)$/.exec(callback.data||'');
   if(!match){await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'دکمه نامعتبر'});return;}
   setMarketEnabled(match[1],match[2]==='on');
   await telegramCall('answerCallbackQuery',{callback_query_id:callback.id,text:'وضعیت ذخیره شد'});
@@ -511,4 +455,4 @@ async function notifyAdmin(message,key='general'){
 async function sendTest(){
  return sendText('✅ <b>SMART SIGNAL AI</b>\nاتصال ربات به کانال با موفقیت آزمایش شد.\nاین پیام فقط تست اتصال است؛ هیچ سفارش واقعی ارسال نمی‌شود.');
 }
-module.exports={status,setEnabled,setMarketEnabled,marketIsEnabled,startControlBot,publishSignal,publishPocketSignal,sendPocketResults,sendReply,notifyAdmin,trackSignal,checkTrackedSignals,sendTest};
+module.exports={status,setEnabled,setMarketEnabled,marketIsEnabled,startControlBot,publishSignal,sendReply,notifyAdmin,trackSignal,checkTrackedSignals,sendTest};
