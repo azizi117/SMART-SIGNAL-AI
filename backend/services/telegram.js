@@ -71,6 +71,8 @@ function signedPercent(value){
 }
 function formatSignal(s){
  const buy=s.side==='BUY';
+ const confidence=Number(s.confidence??s.score??0);
+ const strategyNames=(Array.isArray(s.strategies)?s.strategies.filter(x=>x&&x.direction===s.side).map(x=>x.name):[]);
  const probability=s.ai?.probabilityUp;
  const risk=s.riskLevel||s.risk||'متوسط';
  const targets=Array.isArray(s.takeProfits)?s.takeProfits.slice(0,3):[];
