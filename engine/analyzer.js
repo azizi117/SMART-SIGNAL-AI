@@ -61,25 +61,25 @@ function analyze(market){
  const emaSell=e20<e50&&e50<e200&&price<e20&&prev20>=prev50;
  const emaTrendBuy=e20>e50&&e50>e200&&price>e50,emaTrendSell=e20<e50&&e50<e200&&price<e50;
  add('EMA','EMA20/50/200 trend and cross',emaBuy||emaTrendBuy,emaSell||emaTrendSell,'روند و تقاطع EMA20/50 با فیلتر EMA200',1.25);
- const strategyNames=['PRICE_ACTION','BREAKOUT_RETEST','LIQUIDITY_SMC','EMA'];
+ const strategyNames=['EMA'];
  const strategies=strategyNames.map(name=>{const v=votes.find(x=>x.strategy===name);return {name,direction:v.direction,detail:v.detail,weight:v.weight};});
  const buy=strategies.filter(x=>x.direction==='BUY').length,sell=strategies.filter(x=>x.direction==='SELL').length;
  const buyWeight=strategies.filter(x=>x.direction==='BUY').reduce((s,x)=>s+x.weight,0),sellWeight=strategies.filter(x=>x.direction==='SELL').reduce((s,x)=>s+x.weight,0);
  const emaRegime=emaTrendBuy?'BUY':emaTrendSell?'SELL':'NEUTRAL';
  const hardTrendOk=(buyWeight>sellWeight&&emaRegime==='BUY')||(sellWeight>buyWeight&&emaRegime==='SELL');
  const atrRatio=vol/price,tradable=Number.isFinite(vol)&&vol>0&&atrRatio>=.00015&&atrRatio<=.025&&range<=vol*2.5;
- const side=tradable&&hardTrendOk&&Math.max(buy,sell)>=3&&Math.abs(buy-sell)>=2?(buy>sell?'BUY':'SELL'):'WAIT';
+ const side=tradable&&emaRegime!=='NEUTRAL'?emaRegime:'WAIT';
  const alignWeight=side==='BUY'?buyWeight:side==='SELL'?sellWeight:Math.max(buyWeight,sellWeight);
- const score=side==='WAIT'?Math.round(50+Math.abs(buyWeight-sellWeight)*4):clamp(Math.round(45+alignWeight*7));
+ const score=side==='WAIT'?50:75;
  const risk=Math.max(vol*1.5,price*.0005),entry=price;
  const stopLoss=side==='BUY'?entry-risk:side==='SELL'?entry+risk:null;
  const takeProfits=side==='WAIT'?[]:[1,2,3].map(mult=>side==='BUY'?entry+risk*mult:entry-risk*mult);
  return {symbol:market.symbol,provider:market.provider,marketType:market.marketType,interval:market.interval||'10m',price,side,score,confidence:score,
-  entry,stopLoss,takeProfits,riskReward:side==='WAIT'?[]:[1,2,3],strategyCount:4,agreementCount:side==='BUY'?buy:side==='SELL'?sell:Math.max(buy,sell),confirmationCount:side==='BUY'?buy:side==='SELL'?sell:Math.max(buy,sell),confirmationRequired:3,
-  strategies,indicatorChecks:votes.map(x=>({name:x.name,strategy:x.strategy,direction:x.direction})),ema20:e20,ema50:e50,ema200:e200,rsi:r,macd:m,atr:vol,supportResistance:sr,fibonacci:fibonacci(bars),
+  entry,stopLoss,takeProfits,riskReward:side==='WAIT'?[]:[1,2,3],strategyCount:1,agreementCount:side==='WAIT'?0:1,confirmationCount:side==='WAIT'?0:1,confirmationRequired:1,
+  strategies,indicatorChecks:strategies.map(x=>({name:x.name,strategy:x.name,direction:x.direction})),ema20:e20,ema50:e50,ema200:e200,rsi:r,macd:m,atr:vol,supportResistance:sr,fibonacci:fibonacci(bars),
   regime:emaRegime,volumeConfirmed:volumeAvailable?last.volume>=volAvg*1.25:null,trendConflict:!hardTrendOk,
   reasons:side==='WAIT'?['عدم تأیید هم‌جهت حداقل سه استراتژی و روند EMA20/50/200؛ سیگنال صادر نشد']:strategies.filter(x=>x.direction===side).map(x=>x.name+': '+x.detail),
   invalidation:side==='BUY'?'بسته‌شدن کندل زیر ناحیه تقاضا یا حد ضرر':side==='SELL'?'بسته‌شدن کندل بالای ناحیه عرضه یا حد ضرر':'تا زمان تکمیل تأییدها ورود ممنوع',
-  mode:'FOUR_STRATEGY_CONFLUENCE_PAPER_ONLY',notice:'امتیاز اطمینان فقط امتیاز هم‌جهتی استراتژی‌هاست، نه احتمال برد؛ این سیستم باید پیش از هر استفاده واقعی بک‌تست و فورواردتست شود.'};
+  mode:'EMA_SINGLE_STRATEGY_TEST_PAPER_ONLY',notice:'امتیاز اطمینان فقط امتیاز هم‌جهتی استراتژی‌هاست، نه احتمال برد؛ این سیستم باید پیش از هر استفاده واقعی بک‌تست و فورواردتست شود.'};
 }
 module.exports={analyze};
