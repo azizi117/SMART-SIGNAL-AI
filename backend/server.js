@@ -8,7 +8,6 @@ const {startScan,startForexScan,getScanJob,getActiveScan}=require('./services/sc
 const {analyze}=require('../engine/analyzer');
 const {analyzeMulti,backtest}=require('./services/pro');
 const telegram=require('./services/telegram');
-const pocketOption=require('./services/pocketoption');
 const app=express();
 app.set('trust proxy',1);
 app.disable('x-powered-by');
@@ -89,13 +88,11 @@ app.use('/api',(req,res,next)=>{
  next();
 });
 app.get('/api/telegram/status',(req,res)=>res.json(telegram.status()));
-app.get('/api/pocket-option/status',(req,res)=>res.json(pocketOption.status()));
 app.post('/api/telegram/toggle',(req,res)=>{try{res.json(telegram.setEnabled(req.body?.enabled));}catch(e){res.status(400).json({error:e.message||'تغییر وضعیت تلگرام ناموفق بود.'});}});
 app.post('/api/telegram/test',async(req,res)=>{try{const result=await telegram.sendTest();res.json(result);}catch(e){res.status(502).json({error:e.message||'ارسال پیام آزمایشی تلگرام ناموفق بود.'});}});
 app.get('/api/health',(req,res)=>{
  const now=Date.now();
  res.status(200).json({ok:true,service:'SMART SIGNAL AI',mode:'PAPER_ONLY',storage:'supabase-postgres',
-  uptimeSeconds:Math.floor(process.uptime()),telegram:telegram.status(),pocketOption:pocketOption.status(),
   watchdog:{active:true,lastAutomaticScanAt:runtimeHealth.lastAutoScanAttemptAt?new Date(runtimeHealth.lastAutoScanAttemptAt).toISOString():null,
    lastAutomaticScanCompletedAt:runtimeHealth.lastAutoScanCompletedAt?new Date(runtimeHealth.lastAutoScanCompletedAt).toISOString():null,
    lastResultCheckAt:runtimeHealth.lastResultCheckAt?new Date(runtimeHealth.lastResultCheckAt).toISOString():null,
@@ -272,29 +269,13 @@ forexOneMinuteResultTimer.unref?.();
 const forexOneMinuteResultWarmup=setTimeout(()=>{void runForexOneMinuteResultChecks();},3000);
 forexOneMinuteResultWarmup.unref?.();
 
-// Pocket Option has a 60-second expiry: check its due outcomes independently
 // instead of waiting for the Forex/Toobit 10-minute result batch.
-let pocketResultCheckRunning=false;
-const POCKET_RESULT_CHECK_INTERVAL_MS=5000;
-async function runPocketResultChecks(){
- if(pocketResultCheckRunning)return;
- pocketResultCheckRunning=true;
  try{
-  const result=await pocketOption.checkResults();
-  if(result.closed)console.log('Individual Pocket Option 1m result replies sent:',result.closed);
  }catch(error){
   const message=String(error.message||error).slice(0,160);
-  runtimeHealth.lastError='Pocket Option result check: '+message;
-  console.warn('Pocket Option 1m result check failed:',message);
-  await telegram.notifyAdmin('بررسی نتیجه یک‌دقیقه‌ای پاکت آپشن ناموفق شد: '+message,'result-check-pocket');
  }finally{
-  pocketResultCheckRunning=false;
  }
 }
-const pocketResultCheckTimer=setInterval(()=>{void runPocketResultChecks();},POCKET_RESULT_CHECK_INTERVAL_MS);
-pocketResultCheckTimer.unref?.();
-const pocketResultWarmup=setTimeout(()=>{void runPocketResultChecks();},3000);
-pocketResultWarmup.unref?.();
 
 const watchdogTimer=setInterval(async()=>{
  if(watchdogRunning)return;
@@ -333,4 +314,4 @@ process.on('uncaughtException',error=>{
  void telegram.notifyAdmin('خطای بحرانی برنامه؛ سرویس برای راه‌اندازی مجدد امن خارج می‌شود: '+message,'uncaught-exception')
   .finally(()=>setTimeout(()=>process.exit(1),1500).unref());
 });
-app.listen(port,()=>{console.log('SMART SIGNAL AI listening on '+port+'; sequential market scans; next scan 60 seconds after completion; checking Forex/Toobit results every 15 seconds');telegram.startControlBot();pocketOption.start();});
+app.listen(port,()=>{console.log('SMART SIGNAL AI listening on '+port+'; sequential market scans; next scan 60 seconds after completion; checking Forex/Toobit results every 15 seconds');telegram.startControlBot();});
