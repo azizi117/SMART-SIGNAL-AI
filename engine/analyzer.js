@@ -78,7 +78,8 @@ function analyze(market){
   entry,stopLoss,takeProfits,riskReward:side==='WAIT'?[]:[1,2,3],strategyCount:1,agreementCount:side==='WAIT'?0:1,confirmationCount:side==='WAIT'?0:1,confirmationRequired:1,
   strategies,indicatorChecks:strategies.map(x=>({name:x.name,strategy:x.name,direction:x.direction})),ema20:e20,ema50:e50,ema200:e200,rsi:r,macd:m,atr:vol,supportResistance:sr,fibonacci:fibonacci(bars),
   regime:emaRegime,volumeConfirmed:volumeAvailable?last.volume>=volAvg*1.25:null,trendConflict:!hardTrendOk,
-  reasons:side==='WAIT'?['عدم تأیید هم‌جهت حداقل سه استراتژی و روند EMA20/50/200؛ سیگنال صادر نشد']:strategies.filter(x=>x.direction===side).map(x=>x.name+': '+x.detail),
+  reasons:side==='WAIT'?[(emaRegime==='NEUTRAL'?'EMA20/50/200 روند هم‌جهت ندارد':'فیلتر نوسان یا اندازه کندل مانع صدور سیگنال شد')]:strategies.filter(x=>x.direction===side).map(x=>x.name+': '+x.detail),
+  filterStatus:{emaRegime,atrRatio:Number(atrRatio.toFixed(6)),volatilityValid:Number.isFinite(vol)&&vol>0&&atrRatio>=.00015&&atrRatio<=.025,candleRangeValid:range<=vol*2.5,tradable},
   invalidation:side==='BUY'?'بسته‌شدن کندل زیر ناحیه تقاضا یا حد ضرر':side==='SELL'?'بسته‌شدن کندل بالای ناحیه عرضه یا حد ضرر':'تا زمان تکمیل تأییدها ورود ممنوع',
   mode:'EMA_SINGLE_STRATEGY_TEST_PAPER_ONLY',notice:'امتیاز اطمینان فقط امتیاز هم‌جهتی استراتژی‌هاست، نه احتمال برد؛ این سیستم باید پیش از هر استفاده واقعی بک‌تست و فورواردتست شود.'};
 }
