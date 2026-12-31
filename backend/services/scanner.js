@@ -12,7 +12,7 @@ const JOB_TTL=30*60*1000;
 function snapshot(job){
  return {
   id:job.id,status:job.status,marketType:job.marketType,interval:job.interval||'10m',
-  scanned:job.completed,total:job.total,successful:job.results.length,failed:job.failed,
+  scanned:job.completed,total:job.total,successful:job.results.length,selectedCount:Array.isArray(job.selectedSignals)?job.selectedSignals.length:0,selectedSignals:job.selectedSignals||[],failed:job.failed,
   percent:job.total?Math.round(job.completed/job.total*100):0,
   results:job.status==='completed'?job.results.sort((a,b)=>b.score-a.score).slice(0,100):[],
   errors:job.errors.slice(0,30),createdAt:job.createdAt,updatedAt:job.updatedAt,
@@ -140,6 +140,7 @@ async function runForexJob(job){
      const confidence=Number(signal.confidence??signal.score);
      results.push({...signal,symbol:item.symbol,marketType:'forex',assetClass:'FOREX',provider:'Twelve Data',
       interval:item.interval,confidence,signalCandleTime:data.candles.at(-1).time});
+     console.log('FOREX EMA diagnostic:',item.symbol,item.interval,signal.side,'regime',signal.filterStatus?.emaRegime,'volatilityValid',signal.filterStatus?.volatilityValid,'candleRangeValid',signal.filterStatus?.candleRangeValid,'confidence',confidence);
     }catch(error){
      job.failed++;
      if(job.errors.length<40)job.errors.push({symbol:item.symbol,interval:item.interval,error:String(error.message||error).slice(0,160)});
@@ -162,6 +163,7 @@ async function runForexJob(job){
    }
   }
   job.selectedSignals=selectedSignals.map(x=>({symbol:x.symbol,side:x.side,interval:x.interval,confidence:x.confidence}));
+  console.log('FOREX Telegram dispatch summary:',JSON.stringify({selected:selectedSignals.length,telegramEnabled:telegram.status().enabled,forex1m:telegram.marketIsEnabled('forex1m'),forex10m:telegram.marketIsEnabled('forex')}));
   job.status='completed';job.updatedAt=new Date().toISOString();
   console.log('FOREX scan completed:',job.id,'pairs',forex.PAIRS.length,'timeframes',enabledIntervals.join('/'),'signals',selectedSignals.length);
  }catch(error){
