@@ -407,7 +407,7 @@ async function telegramCall(method,payload){
  if(!c.token)throw new Error('Telegram token is missing');
  const response=await fetch('https://api.telegram.org/bot'+c.token+'/'+method,{
   method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload),
-  signal:AbortSignal.timeout(method==='getUpdates'?30000:12000)
+  signal:AbortSignal.timeout(method==='getUpdates'?20000:12000)
  });
  const data=await response.json().catch(()=>null);
  if(!response.ok||!data?.ok){
@@ -467,14 +467,14 @@ async function startControlBot(){
  await new Promise(resolve=>setTimeout(resolve,12000));
  while(controlPolling){
   try{
-   const updates=await telegramCall('getUpdates',{offset:controlOffset,timeout:25,allowed_updates:['message','callback_query']});
+   const updates=await telegramCall('getUpdates',{offset:controlOffset,timeout:10,allowed_updates:['message','callback_query']});
    retryDelay=5000;
    for(const update of updates||[]){
     controlOffset=Math.max(controlOffset,update.update_id+1);
     try{await handleControlUpdate(update);}catch(error){console.warn('Telegram private control update failed:',String(error.message||error).slice(0,160));}
    }
   }catch(error){
-   const message=String(error.message||error).slice(0,220);
+   const cause=error?.cause;const detail=cause?.code?String(cause.code)+' '+String(cause.message||''):String(error.message||error);const message=detail.replace(/[\\r\\n]/g,' ').slice(0,220);
    console.warn('Telegram private control polling failed:',message);
    // Telegram 409 means another process currently owns getUpdates. Back off
    // long enough for a rolling deploy to finish instead of hammering the API.
