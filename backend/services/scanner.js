@@ -183,4 +183,10 @@ async function startForexScan(){
 }
 
 function getScanJob(id){const job=jobs.get(id);return job?snapshot(job):null;}
-module.exports={startScan,startForexScan,getScanJob};
+function getActiveScan(){
+ if(!activeJobId)return null;
+ const job=jobs.get(activeJobId);
+ if(!job||['completed','failed'].includes(job.status)){activeJobId=null;return null;}
+ return snapshot(job);
+}
+module.exports={startScan,startForexScan,getScanJob,getActiveScan};
