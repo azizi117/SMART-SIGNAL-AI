@@ -4,7 +4,7 @@ const helmet=require('helmet');
 const path=require('path');
 const crypto=require('crypto');
 const {market}=require('./services/market');
-const {startScan,startForexScan,getScanJob}=require('./services/scanner');
+const {startScan,startForexScan,getScanJob,getActiveScan}=require('./services/scanner');
 const {analyze}=require('../engine/analyzer');
 const {analyzeMulti,backtest}=require('./services/pro');
 const telegram=require('./services/telegram');
@@ -185,6 +185,11 @@ async function runAutomaticScan(){
   if(!anyForexOn&&!futuresOn){
    console.log('Automatic scans paused: all signal controls are disabled.');
   }else{
+   const activeScan=getActiveScan();
+   if(activeScan){
+    console.log('Automatic scan deferred; another scan is active:',activeScan.id,activeScan.marketType,activeScan.status);
+    nextDelay=5000;
+   }else{
    let job,marketName;
    if(anyForexOn&&futuresOn){
     marketName=nextAutomaticMarket;
@@ -204,12 +209,18 @@ async function runAutomaticScan(){
     runtimeHealth.lastError='Automatic scan wait timed out: '+job.id;
     await telegram.notifyAdmin(runtimeHealth.lastError,'scan-timeout');
    }
+   }
   }
  }catch(error){
   runtimeHealth.lastError=String(error.message||error).slice(0,180);
-  console.warn('Automatic market scan could not start:',runtimeHealth.lastError);
-  await telegram.notifyAdmin('شروع اسکن خودکار ناموفق شد: '+runtimeHealth.lastError,'scan-start');
-  nextDelay=15000;
+  if(runtimeHealth.lastError.includes('یک اسکن دیگر در حال اجراست')){
+   console.log('Automatic scan deferred because another scan became active.');
+   nextDelay=5000;
+  }else{
+   console.warn('Automatic market scan could not start:',runtimeHealth.lastError);
+   await telegram.notifyAdmin('شروع اسکن خودکار ناموفق شد: '+runtimeHealth.lastError,'scan-start');
+   nextDelay=15000;
+  }
  }finally{
   runtimeHealth.lastAutoScanCompletedAt=Date.now();
   autoScanStarting=false;
